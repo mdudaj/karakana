@@ -6,6 +6,15 @@ The repository is `/home/jmduda/KodeX/ent-meal`.
 
 The platform replaces the TACATDP-specific Power Pages proof of concept as the long-term product direction. TACATDP remains the first reference configuration, but the platform must support multiple programmes, schemes, products, grants, guarantees, insurance-linked initiatives, ESG initiatives, and operational workstreams without hard-coding each one into software.
 
+## Current operator checkpoint - 1 December 2026
+
+Use the [tracked Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/7c32fc7764911bc7bd94b9a7e6ee3628f85f575f/docs/deployment/ubuntu-continuation-2026-12-01.md)
+and current `deployment.md` memory before relying on an older local handoff.
+The December 1 app update and LDAP-only policy passed server checks; local-preview
+activation is unconfirmed after connection loss. Server work is paused pending
+access approval. Inspect receipts before retrying; the previous access-feature
+implementations are already integrated and deployed.
+
 ## Naming and current delivery
 
 The approved public name is **Sustainability Monitoring and Reporting Platform**.
