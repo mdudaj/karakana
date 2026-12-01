@@ -1,8 +1,49 @@
 # Sustainability Monitoring and Reporting Platform Deployment
 
-No production deployment exists yet.
+CRDB production acceptance has not been verified.
 
-## Current CRDB UAT continuation — 16 November 2026
+## Current CRDB UAT checkpoint - 1 December 2026
+
+Use the [portable Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/7c32fc7764911bc7bd94b9a7e6ee3628f85f575f/docs/deployment/ubuntu-continuation-2026-12-01.md)
+from ent-meal PR175 and its text correction in PR176, latest squash `7c32fc7`.
+It supersedes older deployment and next-task statements below. PR171-174 are
+integrated and the December 1 candidate is deployed; do not repeat their work.
+
+- Last confirmed application source: `fe0268f7c07b18119aef02994c8e9037d3625df9`;
+  image `sha256:66f2f9a52e955d27ec3fadf64488089b55f68de52b131fdd670c05cb04aa4dcf`.
+  Oracle ledger 124, zero pending after the two reviewed accounts migrations.
+- LDAP-only UAT assessment mode is active with app MFA enforcement `disabled`;
+  central policy `d059be88c49a4cbb856f54bae6647370` matched the deployed settings.
+  Server HTTPS/static and 32 native route checks passed. Existing accounts,
+  roles and three AD bindings were preserved. Human sign-in remains unconfirmed.
+- Server access was lost; renewed approval is pending. **Pause server work.**
+  The local-preview command was supplied but no result was returned. Its
+  execution, commit and service outcome are **unknown**. Do not assume it never
+  ran or that the web services remain active.
+- On reconnect, use the prepared read-only `RESUME-CHECK.txt` and inspect
+  `local-preview-active.json` and `local-preview-activation-20261201/` under
+  `/srv/ent-meal/staging-r1-update-20261201/`. Preserve attempts; do not blindly
+  rerun activation, recreate users, reset passwords, restore units or rearm cache.
+- The authorized preview is one local-only Executive Viewer account,
+  `uat.developer@example.invalid`, with synthetic scope. John's superuser account
+  remains preserved; this feature does not provide local administrator access.
+  `/accounts/local-uat/` is unavailable when disabled or already authenticated.
+- Home cleanup remains pending. Preserve active/rollback images, private inputs,
+  TLS material and receipts; review immutable archive offloading instead of
+  broad pruning. SMTP is outside UAT scope. Backup, actual reboot and production
+  security acceptance have not been verified.
+
+Continue offline Ubuntu preparation while access is pending. The system design
+document review is separate; LDAP-only assessment is not an implemented
+bank-managed MFA adapter. The tracked checkpoint carries essential facts across
+clones; Windows operator files and ignored runtime handoffs remain outside Git.
+
+Operator lessons: Podman's Go-template container ID is `.ID`, while full JSON
+uses `Id`. Compare structured timestamps without whitespace splitting. Windows
+PowerShell stdin replaced non-ASCII punctuation in a generated document; verify
+saved bytes and use UTF-8 patches or escaped Unicode for that pipeline.
+
+## Historical CRDB UAT continuation — 16 November 2026
 
 Use the [portable Ubuntu handoff](https://github.com/mdudaj/ent-meal/blob/f83d374c1d923dbd2cbaceb40aa2b46b960f5b5f/docs/deployment/ubuntu-continuation-2026-11-16.md)
 from ent-meal PR142, squash `f83d374`. It supersedes older active-task statements
