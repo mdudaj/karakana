@@ -23,6 +23,13 @@ expectations:
     - "self-contained review brief"
     - "user-facing completion"
     - "exact decision and next action"
+    - "Close out the exact task trace"
+    - "--protocol-trace <task-run-id>"
+    - "--kind handoff --path <saved-handoff.md>"
+    - "--stage completion"
+    - "A pass on an older task cannot close the current task"
+    - "Check the actual default load"
+    - "model and reasoning, and whether to open a fresh conversation"
   required_sections:
     - "Safety rules"
     - "Output format"
