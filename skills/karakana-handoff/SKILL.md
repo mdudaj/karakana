@@ -1,7 +1,7 @@
 ---
 name: karakana-handoff
 description: Create, load, recover, or refresh compact project-aware continuation artifacts for task endings, new sessions, agent switches, context-window failures, and milestone transitions.
-version: 0.4.4
+version: 0.4.5
 risk_level: low
 category: productivity
 scope: bundled
@@ -111,9 +111,31 @@ Load or recover at session and task entry, verify references, perform the bounde
 
 ## Quick Reference
 
-Bind completion to `--protocol-trace <task-run-id>` when the task has a protocol
-trace, particularly with concurrent tasks. Classification-only records are not
-task evidence. `--require-protocol-pass` fails when no eligible trace exists.
+### Close out the exact task trace
+
+When the task has a protocol trace, use its ID for every closeout command. In a
+cross-project task, use the corresponding project and trace for each handoff.
+
+```bash
+karakana handoff refresh --project <project> --skillpack <skillpack> --protocol-trace <task-run-id> --next-task "<exact next action>"
+karakana protocol attach --trace <task-run-id> --kind handoff --path <saved-handoff.md>
+karakana protocol check --trace <task-run-id> --stage completion
+```
+
+A pass on an older task cannot close the current task. Read the completion
+receipt and confirm that it names the current trace and includes the saved
+handoff. If a final refresh records the passing receipt, attach that handoff
+and check the same trace again. Classification-only records are not task
+evidence. `--require-protocol-pass` fails when no eligible trace exists and is
+appropriate after the required artifacts have been attached.
+
+Check the actual default load for decisions, open findings, governing evidence
+and the exact next action. Put anything needed at first encounter in the
+visible brief, even when it is also recorded in the full handoff. Run handoff
+doctor for structural checks. In the user-facing completion, include completed
+work, verification and its limits, remaining work, the recommended next task
+and its first action, model and reasoning, and whether to open a fresh conversation.
+
 If automatic recovery contains stale/test artifacts, verify current state and
 use `--no-recover-artifacts` with explicit milestone, next task and notes. This
 does not bypass protocol checks or delete history. See

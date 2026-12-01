@@ -208,13 +208,16 @@ karakana protocol start --task "<bounded outcome>" --project <project> --write-p
 karakana protocol attach --trace <id> --kind <kind> --path <evidence-file>
 karakana protocol check --trace <id> --stage pre-implementation
 # Implement, test, review and attach the resulting evidence.
-karakana handoff refresh --project <project> --skillpack <skillpack> --next-task "<next action>"
+karakana handoff refresh --project <project> --skillpack <skillpack> --protocol-trace <id> --next-task "<next action>"
 karakana protocol attach --trace <id> --kind handoff --path <new-handoff.md>
 karakana protocol check --trace <id> --stage completion
 ```
 
-Refresh again when necessary to record the final check result. The initial
-handoff may record an outstanding check; it is not a claim of completion.
+Use the current task's trace throughout closeout. An initial refresh may record
+an outstanding check before the handoff is attached. If you refresh again to
+record the passing receipt, attach the new handoff and rerun the completion
+check for the same trace. Confirm the receipt includes that handoff, then verify
+the default load output. Handoff doctor checks the saved record's structure.
 
 The pre-implementation check defers change summary, verification summary,
 render evidence and handoff. Other required artifacts are checked. Completion is
