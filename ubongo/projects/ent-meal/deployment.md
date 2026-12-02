@@ -2,7 +2,57 @@
 
 CRDB production acceptance has not been verified.
 
-## Current CRDB UAT checkpoint - 1 December 2026
+## Current CRDB UAT checkpoint - 2 December 2026
+
+Use the [merged portable continuation](https://github.com/mdudaj/ent-meal/blob/da07cd1403b9aedb2473f2cabbae4dc2856cead7/docs/deployment/ubuntu-continuation-2026-12-02.md)
+from ent-meal PR177, squash `da07cd1`. This supersedes the historical paused
+state below. No new application image or server update follows from these docs.
+
+- Source/image remain `fe0268f` / `sha256:66f2f9a52e955d27ec3fadf64488089b55f68de52b131fdd670c05cb04aa4dcf`.
+  Last application-update ledger: 124, zero pending. LDAP assessment remains active
+  with app MFA enforcement disabled; named sign-in feedback is unconfirmed.
+- Local preview is active: user 81, `uat.developer@example.invalid`, Executive
+  Viewer only, synthetic organization/programme 21. Strict HTTPS sign-in, CSRF,
+  synthetic reads, foreign/admin/write/download denials, session revocation,
+  fresh sign-in and logout passed. Use `/accounts/local-uat/` in a private window.
+  John's superuser is preserved; it is not this local identity.
+- Jovina 61 is staff/superuser and retains sixteen HQ/SFU invitation pairs,
+  with independent approval. Peter Lyimo 82 is an active System Administrator,
+  staff/superuser, AD username `plyimo`, binding 21 and no usable local password.
+  ICT Unit 22 was created beneath HQ 1. Jovina and Magreth 62 moved to ICT;
+  Magreth remains nonstaff/nonsuper and retains TACATDP access through ICT's
+  programme 1 grant. Hailo stays in SFU 2. Passwords, roles and existing AD
+  bindings were preserved; moved users must sign in again. No new ICT invitation
+  delegation was added. Do not infer workflow authority from superuser flags.
+- Eight outer archives were checksum-verified under
+  `/srv/ent-meal/archive-offload-20261202` before exact home copies were removed.
+  Nested kit images, Podman storage, private inputs/TLS and receipts remain.
+  Home free space was confirmed as 3039 MiB. Do not repeat cleanup.
+- Final receipts are under `/srv/ent-meal/staging-r1-update-20261201/`:
+  `local-preview-active.json`, `jovina-access-20261202/success.json` and
+  `peter-ict-provisioning-20261202/success.json`. Preserve the qualified cache
+  CID/start and its original receipt; no cache restart/rearm was performed.
+- The reported December 2 12:49 access incident remains unexplained. Later
+  Windows normal-domain strict HTTPS and server 8443 health/readiness/login
+  passed. Corrected journals were empty; firewall queries were denied and server
+  normal DNS remains unresolved. Do not infer historical cause from current
+  health or attribute it to disk, VPN or DNS without evidence.
+
+Next Ubuntu task: scope/design review for **R1-ACCESS-05**, the owner's local UAT
+administrator follow-up. Keep the deployed read-only ADR 0144 contract active
+until the revised scope and implementation are reviewed. Existing access
+increments are already integrated; do not repeat them. Contact email convention
+awaits confirmation and must not be inferred from AD names. SMTP stays outside
+UAT scope; backup, reboot and production security acceptance remain unverified.
+
+Reusable operator corrections: repeated verification must append distinct receipt
+names rather than collide with an exclusive original. Preserve committed progress
+and complete postchecks without recreating accounts or restarting services.
+Close descriptors for removed files before measuring reclaimed space; the first
+archive report measured zero while its descriptors were open. Later confirmation
+established the recovered space. These recording errors do not prove app failure.
+
+## Historical CRDB UAT checkpoint - 1 December 2026
 
 Use the [portable Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/7c32fc7764911bc7bd94b9a7e6ee3628f85f575f/docs/deployment/ubuntu-continuation-2026-12-01.md)
 from ent-meal PR175 and its text correction in PR176, latest squash `7c32fc7`.
