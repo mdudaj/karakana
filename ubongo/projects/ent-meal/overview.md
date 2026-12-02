@@ -6,14 +6,20 @@ The repository is `/home/jmduda/KodeX/ent-meal`.
 
 The platform replaces the TACATDP-specific Power Pages proof of concept as the long-term product direction. TACATDP remains the first reference configuration, but the platform must support multiple programmes, schemes, products, grants, guarantees, insurance-linked initiatives, ESG initiatives, and operational workstreams without hard-coding each one into software.
 
-## Current operator checkpoint - 1 December 2026
+## Current operator checkpoint - 2 December 2026
 
-Use the [tracked Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/7c32fc7764911bc7bd94b9a7e6ee3628f85f575f/docs/deployment/ubuntu-continuation-2026-12-01.md)
+Use the [tracked Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/da07cd1403b9aedb2473f2cabbae4dc2856cead7/docs/deployment/ubuntu-continuation-2026-12-02.md)
 and current `deployment.md` memory before relying on an older local handoff.
-The December 1 app update and LDAP-only policy passed server checks; local-preview
-activation is unconfirmed after connection loss. Server work is paused pending
-access approval. Inspect receipts before retrying; the previous access-feature
-implementations are already integrated and deployed.
+The read-only local preview, approved account/ICT changes and home archive
+offload completed. The deployed app remains `fe0268f`; this docs-only integration
+does not require another server update. Do not repeat completed setup.
+
+On Ubuntu, review **R1-ACCESS-05: local UAT administrator** in the application's
+Release 1 access plan and ADR 0144. The owner wants local administrator access
+for setup/debugging and deferred implementation until Ubuntu. Define its scope,
+identity/session and approval boundaries before code; do not promote the current
+Executive Viewer preview. Human AD/browser feedback remains separate. The
+December 1 paused checkpoint is historical, superseded by this completed state.
 
 ## Naming and current delivery
 
