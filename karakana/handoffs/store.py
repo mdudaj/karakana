@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,8 +15,10 @@ from karakana.handoffs.summary import render_handoff
 class HandoffStore:
     def __init__(self, repo_root: Path):
         self.root = repo_root / ".karakana" / "handoffs"
+        self.repo_root = repo_root
 
     def save(self, handoff: HandoffArtifact) -> tuple[Path, Path]:
+        self.include_current_notices(handoff)
         run_dir = self.run_dir(handoff.handoff_id, project=handoff.project)
         run_dir.mkdir(parents=True, exist_ok=False)
         json_path = run_dir / "handoff.json"
@@ -45,13 +48,39 @@ class HandoffStore:
         return handoffs[:limit]
 
     def latest(self, project: str, skillpack: str | None = None) -> HandoffArtifact | None:
-        return next(
-            (
-                item for item in self.list(project=project, skillpack=skillpack, limit=1)
-                if skillpack is None or item.skillpack == skillpack
-            ),
-            None,
+        items = self.list(project=project, skillpack=skillpack, limit=1)
+        if not items:
+            return None
+        handoff = items[0]
+        project_items = self.list(project=project, limit=1) if skillpack else []
+        inherited = project_items[0].completion_notices if project_items else []
+        self.include_current_notices(handoff, inherited)
+        return handoff
+
+    def include_current_notices(self, handoff: HandoffArtifact, inherited=()) -> None:
+        handoff.completion_notices, warning = self.completion_snapshot(
+            handoff.project, (*inherited, *handoff.completion_notices),
         )
+        if warning and warning not in handoff.warnings:
+            handoff.warnings.append(warning)
+
+    def completion_snapshot(self, project: str, inherited=None) -> tuple[list[dict], str]:
+        from karakana.campaigns.completions import WorkGroupStore, notice_snapshot
+
+        if inherited is None:
+            saved = self.list(project=project, limit=1)
+            inherited = saved[0].completion_notices if saved else ()
+        warning = ""
+        try:
+            notices = WorkGroupStore(self.repo_root).list(project, completed_only=True)
+        except (OSError, ValueError, sqlite3.Error):
+            notices = []
+            warning = "The current work group ledger is unavailable. Review the saved completion snapshot."
+        merged = {}
+        for item in (*inherited, *notices):
+            if snapshot := notice_snapshot(item, project):
+                merged[snapshot["id"]] = snapshot
+        return sorted(merged.values(), key=lambda item: item["completed_at"], reverse=True), warning
 
     def run_dir(self, handoff_id: str, project: str | None = None) -> Path:
         if not handoff_id or Path(handoff_id).name != handoff_id:

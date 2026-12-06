@@ -54,6 +54,15 @@ class HandoffArtifact:
         ):
             setattr(self, name, [redact_handoff_text(item) for item in getattr(self, name)])
 
+    @property
+    def completion_notices(self) -> list:
+        notices = self.continuation.get("completion_notices", [])
+        return notices if isinstance(notices, list) else []
+
+    @completion_notices.setter
+    def completion_notices(self, notices: list) -> None:
+        self.continuation["completion_notices"] = _redact_continuation(notices)
+
     def to_dict(self) -> dict[str, Any]:
         return redact_value(asdict(self))
 

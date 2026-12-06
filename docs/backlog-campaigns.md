@@ -123,3 +123,32 @@ Closing the launching terminal or chat does not stop the user service while
 the host and user service manager remain available. Full logout and offline
 execution depend on the selected host. Live model calls and private off-device
 notifications are pilot work with their own approval.
+
+## Completion notices from real teams
+
+Issue scoped work after the lead agrees the group and checks. A manifest for
+actual team work is a JSON list of project, id, title, mode and checklist
+objects. Assign the team through the session's collaboration controls. The
+issue command gives the group a durable checklist and does not launch work.
+Use the simulator commands above independently for transport qualification.
+
+```bash
+karakana campaign issue groups.json
+karakana campaign notices --all
+karakana campaign complete GROUP_ID evidence.json --project PROJECT --reviewed
+karakana campaign notices --project PROJECT
+karakana campaign notices --markdown
+```
+
+Use an evidence JSON object mapping every checklist key to a local file. The
+lead reviews the content before confirming completion. The command checks that
+the files exist, fingerprints them, and records a persistent review-ready
+notice. It requires all issued keys and preserves the first reviewed receipt.
+Send the completion notice in the active conversation after recording it.
+
+The project notice list is rendered by session handoff load and show and in workspace handoff files. A new
+handoff also saves it as a portable snapshot. Loading an older handoff as the
+current project handoff adds later local completions. Saved historical
+handoff files preserve their original snapshot. The workspace notice list is
+available with `karakana campaign notices`. These are local review notices
+and do not grant acceptance, integration, deployment, or external delivery.

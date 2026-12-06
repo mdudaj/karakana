@@ -61,7 +61,7 @@ from karakana.ingestion.store import IngestionStore, create_bundle
 from karakana.handoffs.builder import create_handoff
 from karakana.handoffs.doctor import diagnose_handoff
 from karakana.handoffs.store import HandoffStore
-from karakana.handoffs.summary import render_handoff, render_session_start
+from karakana.handoffs.summary import render_completion_notices, render_handoff, render_session_start
 from karakana.memory.ubongo import UbongoMemory
 from karakana.models.config import redacted_model_config
 from karakana.models.errors import ModelProviderError
@@ -688,7 +688,9 @@ def handoff_show(
     typer.echo(f"Current milestone: {handoff.current_milestone}")
     typer.echo(f"Exact next action: {handoff.exact_next_action}")
     if full:
-        typer.echo(path.read_text(encoding="utf-8"))
+        typer.echo(render_handoff(handoff))
+    else:
+        typer.echo(render_completion_notices(handoff.project, handoff.completion_notices))
 
 
 @handoff_app.command("load")
