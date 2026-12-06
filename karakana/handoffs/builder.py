@@ -86,7 +86,10 @@ def create_handoff(
             if backlog_source else f"Project development backlog: {backlog} (active items present)."
         )
     inspect_first = _inspect_first(repo_root, project, loaded_skillpack.path, loaded_skillpack.project.memory, milestone, state.source_artifacts, workspace, backlog)
-    previous = previous_handoff_id or _latest_handoff_id(repo_root, project, skillpack_name)
+    store = HandoffStore(repo_root)
+    previous = store.latest(project, skillpack_name)
+    project_history = previous or store.latest(project)
+    previous_id = previous_handoff_id or (previous.handoff_id if previous else None)
     staleness = []
     if not recover_artifacts:
         staleness.append("Automatic artifact recovery disabled; current state comes from explicit task notes.")
@@ -102,7 +105,7 @@ def create_handoff(
     )
     if quick_reference:
         continuation["quick_reference"] = quick_reference
-    return HandoffArtifact(
+    handoff = HandoffArtifact(
         handoff_id=generate_handoff_id(),
         created_at=now,
         updated_at=now,
@@ -132,10 +135,13 @@ def create_handoff(
             "Reference durable artifacts instead of copying them into a new plan.",
         ],
         recovered=recovered,
-        previous_handoff_id=previous,
+        previous_handoff_id=previous_id,
         warnings=_unique(state.warnings),
         continuation=continuation,
     )
+
+    store.include_current_notices(handoff, project_history.completion_notices if project_history else ())
+    return handoff
 
 
 def _recover_state(repo_root: Path, project: str, from_dogfood: str | None, from_requirements: str | None, from_milestone: str | None) -> RecoveredState:
@@ -300,11 +306,6 @@ def _safety_constraints(approval_rules: list[str]) -> list[str]:
 def _next_action(milestone: str, inspect_first: list[str]) -> str:
     first = inspect_first[-1] if inspect_first else "the referenced artifact"
     return f"Continue `{milestone}` by verifying `{first}` and the other inspect-first files, then execute only the bounded milestone scope."
-
-
-def _latest_handoff_id(repo_root: Path, project: str, skillpack: str) -> str | None:
-    latest = HandoffStore(repo_root).latest(project, skillpack)
-    return latest.handoff_id if latest else None
 
 
 def _unique(values: list[str]) -> list[str]:

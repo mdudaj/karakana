@@ -54,12 +54,28 @@ class HandoffArtifact:
         ):
             setattr(self, name, [redact_handoff_text(item) for item in getattr(self, name)])
 
+    @property
+    def completion_notices(self) -> list:
+        from karakana.campaigns.completions import notice_snapshot
+        notices = self.continuation.get("completion_notices", [])
+        return [snapshot for item in notices if (snapshot := notice_snapshot(item, self.project))] if isinstance(notices, list) else []
+
+    @completion_notices.setter
+    def completion_notices(self, notices: list) -> None:
+        self.continuation["completion_notices"] = _redact_continuation(notices)
+
     def to_dict(self) -> dict[str, Any]:
-        return redact_value(asdict(self))
+        data = asdict(self)
+        if "completion_notices" in data["continuation"]:
+            data["continuation"]["completion_notices"] = self.completion_notices
+        return redact_value(data)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "HandoffArtifact":
-        return cls(**data)
+        artifact = cls(**data)
+        if "completion_notices" in artifact.continuation:
+            artifact.completion_notices = artifact.completion_notices
+        return artifact
 
 
 @dataclass(frozen=True)

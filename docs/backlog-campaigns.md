@@ -42,9 +42,10 @@ submit the review once the approved cloud environment can read both.
 3. Workers keep progress, blockers, results and verification evidence in the
    cloud task record. The lead checks it for decisions and dependency release.
    Once all group acceptance checks pass, the team's designated reporter
-   sends **one private completion notice** to the **overall lead only**, using
+   sends **one private completion notice** to the **named overall lead only**, using
    Dot when assigned. Include the group, result, evidence links and remaining
-   review or integration action. Keep the notice reference with the group.
+   review or integration action. The reporter records the delivered notice
+   reference in the lead's off-device work record.
    Where the lead reads results directly in the cloud, use the lead's private
    review record as the completion handoff. The lead owns any wider summary.
 4. After a disconnect, use the saved cloud references to check status and
@@ -52,7 +53,9 @@ submit the review once the approved cloud environment can read both.
    by environment and match the unique task ID, repository and base before
    retrying. Record ambiguous dispatches or missing environments as held and
    let the lead resolve them. If notice delivery is uncertain, check the
-   completion record and the lead's private conversation before retrying.
+   lead's off-device work record and private conversation before retrying.
+   The designated reporter holds unresolved delivery and checks both places
+   after any ambiguous send. Do not repeat the send until its outcome is known.
 
 The lead can submit and recover approved work in the cloud interface or with
 the Codex CLI. Put the unique task ID at the start of the brief and include it
@@ -187,3 +190,38 @@ Closing the launching terminal or chat does not stop the user service while
 the host and user service manager remain available. Full logout and offline
 execution depend on the selected host. Use the cloud workflow above for work
 that needs to survive a workstation interruption.
+
+## Completion notices from real teams
+
+Issue scoped work after the lead agrees the group and checks. A manifest for
+actual team work is a JSON list of project, id, title, mode and checklist
+objects. Assign the team through the session's collaboration controls. The
+issue command gives the group a durable checklist and does not launch work.
+Use the simulator commands above independently for transport qualification.
+
+```bash
+karakana campaign issue groups.json
+karakana campaign notices --project PROJECT --all
+karakana campaign complete GROUP_ID evidence.json --project PROJECT --reviewed
+karakana campaign notices --project PROJECT
+karakana campaign notices --project PROJECT --markdown
+karakana campaign notices --project PROJECT --details
+```
+
+Use an evidence JSON object mapping every checklist key to a local file. The
+lead reviews the content before confirming completion. The command checks that
+the files exist, fingerprints them, and records a persistent review-ready
+local verified receipt. It requires all issued keys and preserves the first
+reviewed receipt. The existing filesystem account permissions protect the
+private local ledger of evidence paths and digests. Use `--details` with an
+explicit project for trusted local inspection. Ordinary completion and notices
+output omits those details. A verified receipt is distinct from private delivery;
+the designated reporter follows the cloud workflow above for that step.
+
+The project notice list is rendered by session handoff load and show and in workspace handoff files. A new
+handoff also saves a minimal project-scoped snapshot. Loading an older detailed
+snapshot projects it to that shape without changing historical files. Loading
+the current project handoff adds later local completions. Saved historical
+handoff files preserve their original snapshot. The workspace notice list is
+available with `karakana campaign notices --project PROJECT`. These are local review notices
+and do not grant acceptance, integration, deployment, or external delivery.
