@@ -17,6 +17,7 @@ from karakana.actions.extractor import ActionExtractor
 from karakana.actions.publisher import ActionPublisher
 from karakana.actions.store import ActionStore
 from karakana.agents.planner import compose_planning_prompt, write_planning_prompt
+from karakana.campaigns.commands import app as campaign_app
 from karakana.codex.executor import CodexExecution
 from karakana.codex.handoff import CodexHandoffBuilder
 from karakana.codex.patch import PatchCapture
@@ -185,6 +186,7 @@ app.add_typer(skill_app, name="skill")
 app.add_typer(skillpack_app, name="skillpack")
 app.add_typer(trace_app, name="trace")
 app.add_typer(workspace_app, name="workspace")
+app.add_typer(campaign_app, name="campaign")
 
 
 @app.callback()

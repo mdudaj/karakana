@@ -13,6 +13,7 @@ COMMAND_GROUPS = {
     "skill": ("Inspect, validate, and index skills.", "karakana skill validate-all\nkarakana skill index", "Dry-run index by default.", "--write for index writes", "karakana skill validate-all"),
     "skillpack": ("Inspect and activate project skillpacks.", "karakana skillpack list\nkarakana skillpack activate karakana", "Activation writes local .karakana state only.", "None", "karakana skillpack validate-all"),
     "workspace": ("Coordinate read-only multi-project state.", "karakana workspace status\nkarakana workspace handoff --project nhrdm", "Read-only or artifact generation.", "None", "karakana workspace status"),
+    "campaign": ("Check and supervise an approved backlog simulation.", "karakana campaign plan <manifest.json>\nkarakana campaign preflight <id>\nkarakana campaign start <id>\nkarakana campaign status <id>", "Local state and a transient user service with simulated workers.", "approve <id> --digest <sha256>", "karakana campaign start <id> --seconds 300"),
     "model": ("Inspect routing and controlled live model calls.", "karakana model route --task-type planning", "Dry-run unless --live is used.", "--live", "karakana model route --task-type planning"),
     "github": ("Generate GitHub artifacts and explicit writes.", "karakana github issue-draft", "Dry-run/artifact generation by default.", "Explicit create/comment flags", "karakana github --help"),
     "trace": ("Inspect local traces.", "karakana trace latest", "Read-only.", "None", "karakana trace latest"),

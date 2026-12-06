@@ -31,6 +31,17 @@ each path's integration, supersession or archive disposition before cleanup.
 These instructions guide delivery; they do not add an automatic controller or
 change deterministic approval gates.
 
+## Approved backlog groups
+
+After discussion, propose a coherent group of backlog items with dependencies,
+per-task acceptance checks, required inputs and the allowed actions. Check the
+whole group's readiness before requesting or using approval. Recheck before
+dispatch, and report a newly discovered blocker with the affected tasks and the
+next decision. Eligible work in other repositories can continue under its own
+approved scope. Acceptance, publication and deployment each retain their
+existing approval. The [campaign pilot](backlog-campaigns.md) exercises this
+workflow with simulated workers.
+
 ## Research and rationale
 
 This is a tailored engineering workflow, not a claim of standards certification.

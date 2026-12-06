@@ -84,6 +84,7 @@ See:
 - `docs/skills.md`
 - `docs/skillpacks.md`
 - `docs/workspaces.md`
+- [Backlog campaign simulator](docs/backlog-campaigns.md)
 - `docs/skill-vs-tool-policy.md`
 
 ## Repository Layout
