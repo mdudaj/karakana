@@ -1,7 +1,7 @@
 ---
 name: hcd-ui-ux-delivery-loop
 description: Use this skill for UI/UX work that must be researched, specified, implemented, critiqued, and refined until it meets a defined human-centered design, Material, accessibility, and design-system quality threshold.
-version: 0.1.0
+version: 0.1.1
 risk_level: medium
 category: development
 scope: bundled
@@ -82,6 +82,10 @@ set needed for the slice.
 ## Quick Reference
 
 - Before implementing UI, produce behavior and look-and-feel requirements.
+- For page layout and interaction work, record the page contract in
+  [Design System Governance](../design-system-governance/references/adaptive-component-contract.md)
+  alongside those requirements. Include the user's work context and the
+  workflow state of each action.
 - Before implementing UI, verify that a project style-organization contract
   exists for page identity, layout stack, action lanes, filters, rows/cards,
   empty states, and responsive behavior. If it does not exist, create or update
@@ -174,12 +178,16 @@ read `references/style-organization.md`.
    - `accessibility-wcag-audit` for keyboard, focus, labels, contrast, ARIA,
      targets, and status messages;
    - `design-qa-playwright` for rendered browser verification.
-8. **Write requirements.** Define behavior requirements and visual
-   requirements before editing. Include state coverage and acceptance criteria.
+8. **Write requirements.** Define behavior and visual requirements before
+   editing. Include state coverage and acceptance criteria. For affected
+   page designs, record the page contract and classify primary and related
+   collections by expected growth, including lists in tabs and disclosures.
 9. **Implement through reusable surfaces.** Prefer shared components, tokens,
    templates, and documented patterns over page-local CSS.
-10. **Verify mechanically.** Run relevant tests, validators, Playwright/browser
-   flows, accessibility checks, and screenshot capture where available.
+10. **Verify mechanically.** Run relevant tests, validators, browser flows and
+   accessibility checks. For page contracts, use the normal shell, follow
+   links and actions as the relevant roles, and prove related-list paging with
+   a fixture larger than the declared page size. Capture rendered evidence.
 11. **Critique the rendered result.** Use the scorecard in
    `references/review-threshold.md` and classify findings as P0/P1/P2/P3.
 12. **Refine until threshold.** Fix P0/P1 issues and any failed score gates
