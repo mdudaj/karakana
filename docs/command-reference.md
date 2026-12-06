@@ -168,6 +168,26 @@ Example:
 karakana workspace status
 ```
 
+## campaign
+
+Purpose: Check and simulate an approved backlog group.
+
+Common commands:
+```bash
+karakana campaign plan <manifest.json>
+karakana campaign preflight <id>
+karakana campaign status <id>
+```
+
+Safe default behavior: Local state with simulated workers.
+
+Write/execute flags: approve <id> --digest <sha256>
+
+Example:
+```bash
+karakana campaign simulate <id>
+```
+
 ## model
 
 Purpose: Inspect routing and controlled live model calls.
