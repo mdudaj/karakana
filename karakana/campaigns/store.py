@@ -13,11 +13,18 @@ import stat
 from time import time
 from uuid import uuid4
 
-from .manifest import digest, packed
+from .manifest import MODE_ACTIONS, campaign_mode, digest, packed
 from .preflight import preflight
 
 MAX_WORKERS = 2
 SCHEMA_VERSION = 2
+COMPLETION_NOTICE = {
+    "research": ("discussion_ready", "The research checklist passed in simulation. Findings are ready for discussion."),
+    "implementation": (
+        "delivery_review_ready",
+        "Every approved implementation checklist passed in simulation. The group is ready for delivery review.",
+    ),
+}
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
     id TEXT PRIMARY KEY, manifest TEXT NOT NULL, digest TEXT NOT NULL,
@@ -112,6 +119,9 @@ class CampaignStore:
         manifest = json.loads(row["manifest"])
         if row["digest"] != digest(manifest) or campaign_id != row["digest"][:16]:
             raise ValueError("The stored manifest does not match its campaign digest.")
+        mode = campaign_mode(manifest)
+        if any(not task["actions"] or set(task["actions"]) - MODE_ACTIONS[mode] for task in manifest["tasks"]):
+            raise ValueError("A task action is outside the approved campaign mode.")
         return row, manifest
 
     def plan(self, manifest: dict) -> str:
@@ -237,8 +247,8 @@ class CampaignStore:
             if issue:
                 self._notify(db, claim.campaign_id, "needs_decision", task["id"], issue)
             if set(self._states(db, claim.campaign_id).values()) == {"simulated_passed"}:
-                self._notify(db, claim.campaign_id, "simulation_complete", claim.campaign_id,
-                             "Every approved checklist passed in simulation.")
+                _, message = COMPLETION_NOTICE[campaign_mode(manifest)]
+                self._notify(db, claim.campaign_id, "simulation_complete", claim.campaign_id, message)
 
     def supervise(self, campaign_id: str, *, seconds: int | None, blocked: tuple[str, ...] | None) -> None:
         """Enroll once, or resume an interrupted or paused campaign."""
@@ -381,8 +391,11 @@ class CampaignStore:
                           depends_on=task["depends_on"], checklist=task["checklist"],
                           result=json.loads(record["result"]) if record["result"] else None)
         states = {record["state"] for record in tasks.values()}
+        mode = campaign_mode(manifest)
+        outcome, _ = COMPLETION_NOTICE[mode]
         return {
             "id": campaign_id, "title": manifest["title"], "digest": row["digest"],
+            "mode": mode, "review_outcome": outcome if states == {"simulated_passed"} else None,
             "approved": row["approved_digest"] == row["digest"] and row["approved_uid"] == os.getuid(),
             "approved_at": row["approved_at"],
             "state": _status(states, row["approved_digest"], control),

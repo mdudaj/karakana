@@ -15,6 +15,7 @@ import subprocess
 import sys
 from time import sleep, time
 
+from .manifest import campaign_mode
 from .preflight import git_identity, preflight
 from .store import MAX_WORKERS, CampaignStore, Claim
 
@@ -109,6 +110,8 @@ def _dispatch(store: CampaignStore, campaign_id: str) -> None:
 
 def reconcile(store: CampaignStore, campaign_id: str) -> None:
     """Settle only attempts with no living lock holder."""
+    manifest = store.manifest(campaign_id)
+    mode = campaign_mode(manifest)
     for claim in store.attempts(campaign_id):
         directory = _attempt_dir(store, claim)
         with _lock(directory / "worker.lock") as lock:
@@ -119,7 +122,7 @@ def reconcile(store: CampaignStore, campaign_id: str) -> None:
                 store.recover_interrupted(claim)
                 continue
             try:
-                receipt = _read_receipt(receipt_path, claim)
+                receipt = _read_receipt(receipt_path, claim, mode, legacy=manifest["version"] == 1)
             except (OSError, ValueError):
                 store.finish(claim, issue="The worker receipt could not be verified. Inspect the attempt evidence.",
                              receipt=str(receipt_path))
@@ -170,7 +173,7 @@ def _worker(store: CampaignStore, campaign_id: str, attempt: str, lock: int) -> 
                     issue = "The simulation encountered an unexpected prerequisite."
                 else:
                     checks = dict.fromkeys(claim.task["checklist"], True)
-        _write_receipt(directory, claim, issue=issue, checks=checks)
+        _write_receipt(directory, claim, mode=campaign_mode(manifest), issue=issue, checks=checks)
 
 
 def _prepare_workspace(claim: Claim, directory: Path, lock: int) -> None:
@@ -187,9 +190,11 @@ def _prepare_workspace(claim: Claim, directory: Path, lock: int) -> None:
         raise ValueError("The prepared worktree does not match the approved checkout.")
 
 
-def _write_receipt(directory: Path, claim: Claim, *, issue: str | None, checks: dict | None) -> None:
+def _write_receipt(
+    directory: Path, claim: Claim, *, mode: str, issue: str | None, checks: dict | None,
+) -> None:
     body = {"campaign": claim.campaign_id, "attempt": claim.attempt, "task": claim.task["id"],
-            "issue": issue, "checks": checks}
+            "mode": mode, "issue": issue, "checks": checks}
     temp = directory / "receipt.tmp"
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -204,7 +209,7 @@ def _write_receipt(directory: Path, claim: Claim, *, issue: str | None, checks: 
         os.close(directory_fd)
 
 
-def _read_receipt(path: Path, claim: Claim) -> dict:
+def _read_receipt(path: Path, claim: Claim, mode: str, *, legacy: bool) -> dict:
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
@@ -213,9 +218,11 @@ def _read_receipt(path: Path, claim: Claim) -> dict:
     if len(body) > 65536:
         raise ValueError("Oversized worker receipt.")
     receipt = json.loads(body)
-    if (not isinstance(receipt, dict) or set(receipt) != {"campaign", "attempt", "task", "issue", "checks"}
+    if legacy and isinstance(receipt, dict) and "mode" not in receipt:
+        receipt["mode"] = "implementation"
+    if (not isinstance(receipt, dict) or set(receipt) != {"campaign", "attempt", "task", "mode", "issue", "checks"}
             or receipt["campaign"] != claim.campaign_id or receipt["attempt"] != claim.attempt
-            or receipt["task"] != claim.task["id"]):
+            or receipt["task"] != claim.task["id"] or receipt["mode"] != mode):
         raise ValueError("The receipt does not identify this attempt.")
     issue, checks = receipt["issue"], receipt["checks"]
     if not ((isinstance(issue, str) and issue and checks is None)

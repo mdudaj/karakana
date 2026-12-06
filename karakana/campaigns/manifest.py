@@ -14,7 +14,10 @@ from .preflight import file_proof, git_identity, project_root
 
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 RESOURCE = re.compile(r"[a-z0-9][a-z0-9_.:/-]{0,79}")
-ACTIONS = {"assess", "edit", "test"}
+MODE_ACTIONS = {
+    "research": frozenset({"assess"}),
+    "implementation": frozenset({"assess", "edit", "test"}),
+}
 TASK_FIELDS = {"id", "project", "title", "backlog", "backlog_id", "checklist", "actions",
                "depends_on", "required_tools", "resources", "evidence"}
 
@@ -28,14 +31,16 @@ def digest(value) -> str:
 
 
 def build_manifest(root: Path, proposed: dict) -> dict:
-    if not isinstance(proposed, dict) or set(proposed) != {"workspace", "title", "tasks"}:
-        raise ValueError("Provide a campaign object with workspace, title and tasks.")
+    required = {"workspace", "title", "tasks"}
+    if not isinstance(proposed, dict) or not required <= proposed.keys() <= required | {"mode"}:
+        raise ValueError("Provide workspace, title and tasks, with an optional campaign mode.")
+    mode = _mode(proposed.get("mode", "implementation"))
     workspace = _slug(proposed["workspace"], "workspace")
     title = _text(proposed["title"], "campaign title")
     candidates = proposed["tasks"]
     if not isinstance(candidates, list) or not 1 <= len(candidates) <= 50:
         raise ValueError("A campaign must contain between one and 50 tasks.")
-    tasks = [_task(candidate) for candidate in candidates]
+    tasks = [_task(candidate, mode) for candidate in candidates]
     _validate_dependencies(tasks)
     issues = []
     for task in tasks:
@@ -50,17 +55,33 @@ def build_manifest(root: Path, proposed: dict) -> dict:
                           else f"{task['id']}: Could not safely read the registered checkout or proof files.")
     if issues:
         raise ValueError("Cannot seal the campaign:\n" + "\n".join(issues))
-    return {"version": 1, "workspace": workspace, "title": title, "tasks": tasks}
+    return {"version": 2, "mode": mode, "workspace": workspace, "title": title, "tasks": tasks}
 
 
-def _task(candidate: dict) -> dict:
+def campaign_mode(manifest: dict) -> str:
+    """Read a sealed mode without rewriting previously approved v1 manifests."""
+    if manifest["version"] == 1 and "mode" not in manifest:
+        return "implementation"
+    if manifest["version"] != 2:
+        raise ValueError("Unsupported campaign manifest version.")
+    return _mode(manifest.get("mode"))
+
+
+def _mode(value) -> str:
+    if not isinstance(value, str) or value not in MODE_ACTIONS:
+        raise ValueError("Campaign mode must be research or implementation.")
+    return value
+
+
+def _task(candidate: dict, mode: str) -> dict:
     required = {"id", "project", "title", "backlog", "checklist", "actions"}
     if not isinstance(candidate, dict) or not required <= candidate.keys() <= TASK_FIELDS:
         raise ValueError("Each task needs id, project, title, backlog, checklist and allowed actions.")
     task_id = _slug(candidate["id"], "task id")
     actions = _items(candidate["actions"], "actions", _slug)
-    if not actions or set(actions) - ACTIONS:
-        raise ValueError(f"{task_id}: approved actions must be assess, edit or test.")
+    if not actions or set(actions) - MODE_ACTIONS[mode]:
+        allowed = ", ".join(sorted(MODE_ACTIONS[mode]))
+        raise ValueError(f"{task_id}: approved actions for {mode} mode are {allowed}.")
     checks = candidate["checklist"]
     if not isinstance(checks, dict) or not checks:
         raise ValueError(f"{task_id}: provide checklist IDs with observable acceptance criteria.")

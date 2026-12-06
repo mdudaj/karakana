@@ -7,6 +7,24 @@ The pilot saves its inbox and state locally. Its transient user service can
 continue after the initiating command returns. Fake workers exercise the
 workflow without running project commands or calling a live model.
 
+## Choose a mode
+
+- **Discussion and research** uses `"mode": "research"`. The lead selects
+  evidence-gathering tasks and records a checklist for sources, findings
+  and open decisions. The worker's permitted action is `assess`. Once
+  every check passes, the lead's notice says the findings are ready for
+  discussion.
+- **Implementation** uses `"mode": "implementation"`. The lead selects the
+  work group, its dependencies and the checks that prove delivery. It can
+  use `assess`, `edit` and `test` within the approved scope. Once every
+  check passes, the lead's notice says the group is ready for delivery review.
+
+Both modes use the same detached runner and check readiness before work.
+Each mode has its own sealed approval, even if task names are identical.
+A research result can become input to a new implementation manifest.
+The mode, task scope and checks in that manifest receive their own approval.
+Older manifests retain their implementation mode and existing approvals.
+
 From the Karakana harness root on a Unix workstation, prepare a JSON manifest
 using workspace project IDs. Each repository should be a clean checkout. Use
 tracked project-relative files. A backlog entry ID can lead a Markdown list
@@ -16,6 +34,7 @@ several tasks implement one backlog item.
 ```json
 {
   "workspace": "default",
+  "mode": "implementation",
   "title": "Qualify two backlog checks together",
   "tasks": [
     {
@@ -67,7 +86,9 @@ To simulate a missed prerequisite, run the first simulation with
 the worker encounters the issue. Dependent tasks wait and independent approved
 tasks can finish. Use `campaign status` from another terminal to read the inbox.
 The simulator exits successfully when every simulated checklist passes, while
-open decisions or queued claims yield a nonzero status. Results labeled
+open decisions or queued claims yield a nonzero status. Completed research
+reports `discussion_ready` and completed implementation reports
+`delivery_review_ready`. The local inbox captures the corresponding notice. Results labeled
 `simulation_complete` are evidence of the workflow test. Real task verification,
 owner acceptance, publication and deployment use their established gates.
 

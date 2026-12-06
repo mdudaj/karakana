@@ -62,7 +62,8 @@ def test_attempt_recovery_rejects_a_mismatched_receipt(harness):
     store, campaign = enroll(harness, task("A1", "alpha"))
     claim = store.claim(campaign, supervised=True)
     path = supervisor._attempt_dir(store, claim)
-    supervisor._write_receipt(path, replace(claim, attempt="old"), issue=None, checks={"verify": True})
+    supervisor._write_receipt(path, replace(claim, attempt="old"), mode="implementation",
+                              issue=None, checks={"verify": True})
     supervisor.reconcile(store, campaign)
     state = store.status(campaign)
     assert state["state"] == "needs_decision"
