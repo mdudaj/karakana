@@ -1,7 +1,7 @@
 ---
 name: viewflow-material-ui
 description: Use this skill when designing or implementing frontend pages, forms, action cards, tabs, spacing, or navigation in a Viewflow/Material-based application, including reusable UI abstractions that should generalize across projects.
-version: 0.1.0
+version: 0.1.1
 risk_level: medium
 allowed_tools:
   - read_file
@@ -52,6 +52,8 @@ bucket: development
   title, subtitle, optional metadata, and page actions. Do not implement
   page-local icon/title/subtitle styling when a reusable header class or
   component exists.
+- Apply the [page contract](../design-system-governance/references/adaptive-component-contract.md)
+  using the project's shared Viewflow/Material shell, controls and tokens.
 
 ## Purpose
 
@@ -82,7 +84,8 @@ Do not use for backend-only tasks with no rendered UI. Do not replace a mature p
 ## Standard workflow
 
 1. Inspect existing project templates and Viewflow templates before adding markup.
-2. Identify whether the page is a hub, list, form, detail, or mixed dashboard.
+2. Identify whether the page is a hub, list, worklist, form, detail, or dashboard.
+   Check its actions and growing collections against the page contract.
 3. Choose reusable abstractions before writing page-specific CSS.
 4. Use the shared page identity/header pattern for route-level icon, title,
    subtitle, and action lane before styling page content.
@@ -93,11 +96,21 @@ Do not use for backend-only tasks with no rendered UI. Do not replace a mature p
 9. Style tab panel contents as structured summaries, not loose text separated by punctuation.
 10. Put form content in a full-width Viewflow/Material form card and render fields through Viewflow layouts unless a narrow form is explicitly required; apply `viewflow-form-controls` for widget/control selection.
 11. For login/invite/activation pages, compare against the closest mature Viewflow project before editing and enforce the access model in route behavior, not only in navigation.
-12. Put labeled back actions and secondary action links in the page header action area.
+12. Put labeled Back or Up in the header's leading navigation slot. Put
+    authorized page operations, including Filter or Export when offered, in
+    the shared action lane.
 13. Use shared search-control partials for list/worklist filtering. Do not copy
     MDC text-field search markup route by route; the component should own the
     leading icon, label, value binding, density, and focus treatment.
-14. Add tests/assertions for durable UX rules that can regress.
+14. For lists with a detail route, use the shared trailing icon action with
+    an accessible View label and a tooltip for pointer and keyboard users.
+    Use native table semantics for ordinary data tables with row-by-row links.
+15. Use the shared Material-style paginator for each growing collection.
+    Name each pager for its collection and keep page query parameters
+    independent on detail pages. A server-rendered detail must keep sibling
+    pages and open the requested panel or disclosure when following its links.
+16. Add tests for the page contract, including the direct permission checks
+    and the rendered navigation that exercises the motivating issue.
 
 ## Safety rules
 
@@ -112,7 +125,7 @@ Do not use for backend-only tasks with no rendered UI. Do not replace a mature p
 ## Required checks
 
 - Does the page have visible vertical spacing between every major sibling component?
-- Does the page use the right page type: hub, list, form, detail, or tabbed content?
+- Does the page use the right page type and shared components for its actions and related collections?
 - Does the route-level page identity use the shared icon/title/subtitle/action
   lane pattern?
 - Has visual critique been translated through `visual-design-review` before making broad Viewflow template/CSS changes?

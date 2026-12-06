@@ -1,6 +1,48 @@
 # Adaptive component contract
 
-Use for responsive shell, queue, metric-card or navigation-disclosure changes.
+Use for page design and for responsive shell, queue, metric-card or
+navigation-disclosure changes.
+
+## Page contract
+
+Before implementation, record the user task, route type, entry points, parent
+context, role and record states, expected data volume, and governing requirements.
+Inspect the route, shared tokens and components, and comparable routes. Record
+the shared page identity, one meaningful H1 in the main landmark, parent return
+destination, page and row actions with their eligibility, content groups, query
+behavior, and responsive and keyboard behavior. Name reused components and the
+intended consumers of any new shared component. Resolve product decisions that
+affect the contract with the reviewer before implementation.
+
+| Page type | Content and actions | Behavior |
+| --- | --- | --- |
+| List or worklist | Shared page identity, permitted page actions, search and filters where useful, meaningful totals, rows, and empty state. Use one accessible trailing View action when the row has a detail route. Keep authorized worklist triage actions discoverable. | Authorize records before filtering, counting, pagination and export. Sort deterministically with a unique tie-breaker. Use the shared pager for growing collections. Return to the first page when filters change and keep relevant query context through detail and Back. |
+| Detail | Parent return, key facts and current state, eligible primary and secondary actions, related records, attachments and history. Use the project's workflow controls for editing, approval, archive and downloads. | Check role and record state in the UI and direct endpoints. Independently paginate growing related collections, including attachments, in tabs or disclosures. Preserve sibling pages, disclosure state, and relevant filters. Derive counts from the full authorized collection and evaluate mutations against the complete governing domain state, including prerequisites outside the visible page. |
+| Dashboard | Decision-oriented title, applied period and scope, charts with units and empty states, accessible data alternatives and source links. Place Filter with normal page actions when users can change scope. | Check measure definition, units, denominator, missing data and the source behind the result. Keep applied scope and reset accessible with secondary filters collapsed. Preserve relevant filter context in drill-down and export. Label bounded previews and link to the full route or export. |
+| Hub or form | Group hub destinations and explain contextual availability. Give a form one task, visible labels and errors, and consistent submit and return actions. | Verify unavailable states, server validation, recoverable input and safe submission retry. Use the project runtime for complex embedded forms. |
+
+## Route verification
+
+- Inspect the route in the normal shell at wide and narrow widths. Check title
+  and landmarks, keyboard reachability and focus order, visible focus, usable
+  accessible names for icon actions, and status or error announcements. Verify
+  that names and state remain understandable without tooltips or colour alone.
+- Use normal navigation and direct endpoints for allowed and denied roles and
+  applicable record states. Follow the actions and parent return under a
+  non-default filter. Inspect narrow layouts for clipped controls and context
+  loss, including when a disclosure opens.
+- Use the declared page size for each collection and cover zero, one, exactly the page size, and one more
+  in tests. Follow a rendered page-two link on a populated fixture. For detail
+  pages, verify sibling pages, disclosures, filters and full totals survive
+  each independent page change. Include a regression for the motivating issue.
+- When scope covers all routes, inventory every first-party route and growing
+  embedded collection. Record bounded previews and where their full data is
+  available. Distinguish source inventory from a sampled runtime smoke check.
+  Record test and rendered evidence with the owner and next action for exceptions.
+
+Use the applicable project accessibility contract. For web patterns, consult
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/), [WAI table guidance](https://www.w3.org/WAI/ARIA/apg/patterns/table/)
+and [WAI disclosure guidance](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/).
 
 ## Diagnose before styling
 

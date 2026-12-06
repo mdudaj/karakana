@@ -1,15 +1,18 @@
 id: adaptive-component-contract
 name: Adaptive component diagnosis contract
-description: Verify the maintained adaptive diagnosis reference retains scope, anatomy and semantic safeguards.
+description: Verify the maintained reference retains adaptive diagnosis and route design safeguards, including independently paged detail collections.
 suite: skills
 risk_level: medium
-tags: [skills, responsive, design-system]
+tags: [skills, responsive, design-system, pagination]
 input:
-  task: "Repair repeated clipped queue controls and off-centre metric icons without page-local styling."
+  task: "Review clipped queue controls, off-centre metric icons, and an evidence detail whose attachments cannot reach page two without losing sibling state."
   skill: design-system-governance
   task_type: planning
   prompt_file: skills/design-system-governance/references/adaptive-component-contract.md
 expectations:
+  required_sections:
+    - "Page contract"
+    - "Route verification"
   must_include:
     - "computed cascade"
     - "container width"
@@ -17,3 +20,9 @@ expectations:
     - "Never change scope implicitly"
     - "native Tab order"
     - "Do not impose one card count"
+    - "Authorize records before filtering, counting, pagination and export."
+    - "Independently paginate growing related collections, including attachments"
+    - "Preserve sibling pages, disclosure state, and relevant filters."
+    - "full authorized collection"
+    - "zero, one, exactly the page size, and one more"
+    - "Follow a rendered page-two link"

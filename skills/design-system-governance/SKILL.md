@@ -1,7 +1,7 @@
 ---
 name: design-system-governance
 description: Use this skill before frontend work that affects visual consistency, spacing, colors, layout, reusable components, page surfaces, forms, tabs, cards, or cross-project UI rules, especially when repeated UI corrections indicate the project lacks a single design-system source of truth.
-version: 0.1.1
+version: 0.1.2
 risk_level: medium
 allowed_tools:
   - read_file
@@ -63,6 +63,11 @@ bucket: development
 - Back actions must use a reusable labeled component that communicates the destination, not only an icon.
 - App shells own route identity. A content page must not repeat the same route title in a second large hero/header; content starts with the current work object, operational status, tabs, table, or form surface.
 - Route-level actions such as Back, Refresh, Add, or Export belong in a shell action lane or shared compact route chrome. Do not recreate them as page-local sticky hero bars unless the embedded runtime has a documented separate navigation boundary.
+- For new or revised page layouts and interactions, use the page contract and
+  route verification checklist in
+  [the adaptive component contract](references/adaptive-component-contract.md).
+  Include supporting lists in detail pages, tabs and disclosures when
+  inventorying growing collections.
 - Field/runtime apps should separate host-shell components from embedded runtime engines. The host may own navigation, status, loading, and layout; the embedded engine should own its controls and validation unless a documented adapter boundary says otherwise.
 - Prototype diagnostics must not remain the primary user experience after a vertical slice is proven. Move build markers, event traces, and write diagnostics into a debug panel or development-only view.
 - Prototype disclaimers and live projection status must remain visible but visually secondary; they should not displace the primary work surface unless they block action or materially change interpretation.
@@ -118,7 +123,8 @@ Each UI project should have a durable contract covering:
 2. Classify the request as token, layout, surface, component, framework-rendering, visual-regression, or governance.
 3. Check whether existing project guidance, UX specs, component contracts, or
    specialist skills already cover the UI pattern. If not, perform targeted
-   research-backed HCD before planning implementation.
+   research-backed HCD before planning implementation. Record the page contract
+   for each affected route family before changing page anatomy or interaction.
 4. For a new product, portal, major UX refresh, or first implementation slice, define the shell layout, route ownership, navigation groups, token set, component inventory, responsive rules, accessibility rules, and visual evidence before page implementation begins.
 5. For branded apps, inspect brand assets and derive project-specific tokens before choosing colors.
 6. Update the durable artifact or skill before page edits when a new general rule is being introduced.
@@ -143,6 +149,8 @@ Each UI project should have a durable contract covering:
 
 - Is the rule project-specific styling or cross-project component behavior?
 - Does the project already have a token/component that should be reused?
+- Do page contracts state parent context and actions, eligibility, growing
+  collections and expected paging behavior for the affected route types?
 - If a mature reference project exists, were its tokens, shell CSS, component
   partials, and representative templates inspected before editing?
 - If project guidance does not cover this feature or interaction pattern, is the
