@@ -34,13 +34,15 @@ change deterministic approval gates.
 ## Approved backlog groups
 
 After discussion, propose a coherent group of backlog items with dependencies,
-per-task acceptance checks, required inputs and the allowed actions. Check the
+per-task acceptance checks, required inputs and the allowed actions. Record
+[where each step runs](backlog-campaigns.md#choose-where-each-task-runs) and
+any prerequisite that must move between locations. Check the
 whole group's readiness before requesting or using approval. Recheck before
 dispatch. Record any newly discovered blocker with the affected tasks and the
 next decision for the overall lead to review. Eligible work in other
 repositories can continue under its own approved scope. Use the
 [Codex Cloud workflow](backlog-campaigns.md#cloud-execution-for-real-work)
-for real background work and route the single verified completion notice
+for ready background steps and route the single verified completion notice
 only to the overall lead. Acceptance, publication and deployment each retain
 their existing approval. The [local pilot](backlog-campaigns.md#supervised-pilot)
 exercises the workflow with simulated workers.

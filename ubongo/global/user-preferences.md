@@ -56,7 +56,12 @@ Capture durable user preferences for workflow, communication, tooling, project p
 
 ## Background Work
 
-- Submit approved background work in Codex Cloud. Record each cloud task
+- Record where each step will run before dispatching background or mixed work.
+  Submit approved background work in Codex Cloud when its repository revision,
+  tools and permitted evidence are available there. Identify steps that need
+  workstation-only inputs or tools as local, and name the prerequisite and
+  owner for any transfer to the cloud. Hold an unready cloud step until its
+  prerequisites are confirmed. Record each cloud task
   reference with its project, group, expected Git base and named overall lead
   in a lead-accessible work record available off the workstation. Link the
   record from the project handoff. Use the

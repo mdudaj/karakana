@@ -22,6 +22,11 @@ Explain:
 - Bounded scope, request type and existing authority.
 - Governing evidence, revision/status and first references to inspect.
 
+For background or mixed work, record which steps run in Codex Cloud and which
+need a local session, why, and what makes each step ready. For work that moves
+between locations, name the prerequisite, owner and reviewable output. See
+[how to choose a location](backlog-campaigns.md#choose-where-each-task-runs).
+
 Follow with observable acceptance, required work/decisions, non-goals, risks,
 verification, deliverables and exact next action. References support the opening;
 they do not replace its explanation. Reuse governing artifacts rather than copying
