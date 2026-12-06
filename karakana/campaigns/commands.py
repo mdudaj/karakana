@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from .completions import WorkGroupStore, notice_snapshot
 from .manifest import build_manifest
 from .preflight import preflight
 from .runner import simulate
@@ -131,6 +132,62 @@ def status(campaign_id: str) -> None:
     """Read progress and decision events for a local campaign."""
     try:
         _show(CampaignStore(Path.cwd()).status(campaign_id))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("issue")
+def issue_groups(manifest: Path) -> None:
+    """Record a checklist for each group being assigned to an actual team."""
+    try:
+        groups = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=_object)
+        WorkGroupStore(Path.cwd()).issue(groups)
+        _show({"issued": [{"project": group["project"], "id": group["id"]} for group in groups]})
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("complete")
+def complete_group(
+    group_id: str, evidence: Path,
+    project: Annotated[str, typer.Option("--project")],
+    reviewed: Annotated[bool, typer.Option("--reviewed")] = False,
+) -> None:
+    """Record a completion notice after the lead verifies the whole checklist."""
+    try:
+        files = json.loads(evidence.read_text(encoding="utf-8"), object_pairs_hook=_object)
+        receipt = WorkGroupStore(Path.cwd()).complete(project, group_id, files, reviewed=reviewed)
+        _show(notice_snapshot(receipt, project))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("notices")
+def group_notices(
+    project: Annotated[str, typer.Option("--project")],
+    all_groups: Annotated[bool, typer.Option("--all")] = False,
+    markdown: Annotated[bool, typer.Option("--markdown")] = False,
+    details: Annotated[bool, typer.Option("--details", help="Inspect private local evidence and checklist details.")] = False,
+) -> None:
+    """Read persistent completion notices, optionally including issued groups."""
+    try:
+        groups = WorkGroupStore(Path.cwd()).list(project, completed_only=not all_groups)
+        if details and markdown:
+            raise ValueError("Use --details with JSON output only.")
+        if not markdown:
+            _show({"groups": groups if details else [
+                notice_snapshot(group, project) if group["completed_at"] else
+                {"project": project, "id": group["id"], "mode": group["mode"], "state": "pending"}
+                for group in groups]})
+            return
+        from karakana.handoffs.summary import render_completion_notices
+
+        typer.echo("# Work group notices")
+        typer.echo(f"\nProject: {project}\n")
+        typer.echo(render_completion_notices(project, groups))
+        issued = [group["id"] for group in groups if not group["completed_at"]]
+        if issued:
+            typer.echo("\nAwaiting review: " + ", ".join(issued))
     except (OSError, ValueError, sqlite3.Error) as error:
         _fail(error)
 

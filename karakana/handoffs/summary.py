@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import html
 
 from karakana.handoffs.schemas import HandoffArtifact
 from karakana.handoffs.continuation import render_continuation
@@ -25,6 +26,8 @@ def render_handoff(handoff: HandoffArtifact) -> str:
 - Purpose: {handoff.purpose}
 - Source run/artifact: {source}
 - Recovered: {handoff.recovered}
+
+{render_completion_notices(handoff.project, handoff.completion_notices)}
 
 {render_quick_reference(handoff)}
 
@@ -131,6 +134,8 @@ Changed:
 - Purpose: {handoff.purpose}
 - Recovered: {handoff.recovered}
 
+{render_completion_notices(handoff.project, handoff.completion_notices)}
+
 {render_quick_reference(handoff)}
 
 {_attention(handoff)}
@@ -153,6 +158,26 @@ Changed:
 
 Use `handoff load --project {handoff.project} --details` for advisory references and full continuation guidance.
 """
+
+
+def render_completion_notices(project: str, items: list) -> str:
+    notices = ["## Completed work groups", ""]
+    from karakana.campaigns.completions import notice_snapshot
+
+    completed = [notice for item in items if (notice := notice_snapshot(item, project))]
+    if not completed:
+        return "\n".join([*notices, "No completion notices for this project."])
+    notices.append(f"{len(completed)} completed work group(s) for this project.")
+    for item in completed:
+        date = item["completed_at"][:10]
+        notices.append(f"- {_plain(item['id'])} ({_plain(date)}): completed")
+    return "\n".join(notices)
+
+
+def _plain(value: str) -> str:
+    return html.escape(value).translate(str.maketrans({
+        "[": "&#91;", "]": "&#93;", "*": "&#42;", "_": "&#95;", "`": "&#96;",
+    }))
 
 
 def _attention(handoff: HandoffArtifact) -> str:

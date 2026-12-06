@@ -7,6 +7,8 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+from karakana.handoffs.store import HandoffStore
+from karakana.handoffs.summary import render_completion_notices
 from karakana.skillpacks.loader import SkillpackLoader
 from karakana.workspaces.boundaries import find_project
 from karakana.workspaces.schemas import Workspace, WorkspaceStatus
@@ -19,13 +21,19 @@ def write_workspace_handoff(repo_root: Path, workspace: Workspace, status: Works
     out_dir = repo_root / ".karakana" / "workspace-handoffs" / handoff_id
     out_dir.mkdir(parents=True, exist_ok=True)
     data = {"handoff_id": handoff_id, "workspace": workspace.name, "project": project.id, "status": project_status.to_dict()}
+    data["completion_notices"], warning = HandoffStore(repo_root).completion_snapshot(project.id)
+    if warning:
+        data["completion_warning"] = warning
+    notice_section = render_completion_notices(project.id, data["completion_notices"])
+    if warning:
+        notice_section += f"\n\n{warning}"
     (out_dir / "handoff.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     skills = _suggested_skills(repo_root, project.skillpack)
-    (out_dir / "handoff.md").write_text(_render_handoff(workspace, project, project_status, skills), encoding="utf-8")
+    (out_dir / "handoff.md").write_text(_render_handoff(workspace, project, project_status, skills, notice_section), encoding="utf-8")
     return handoff_id, out_dir / "handoff.md"
 
 
-def _render_handoff(workspace, project, status, skills: list[str]) -> str:
+def _render_handoff(workspace, project, status, skills: list[str], notice_section: str) -> str:
     return f"""# Workspace Project Handoff
 
 ## Project
@@ -34,6 +42,8 @@ def _render_handoff(workspace, project, status, skills: list[str]) -> str:
 - Display name: {project.display_name or ""}
 - Path: {status.path}
 - Path exists: {status.path_exists}
+
+{notice_section}
 
 ## Workspace
 
