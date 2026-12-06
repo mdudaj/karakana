@@ -36,6 +36,25 @@ Example:
 karakana doctor
 ```
 
+## capacity
+
+Purpose: Check local headroom before costly work.
+
+Common commands:
+```bash
+karakana capacity check
+karakana capacity check --json
+```
+
+Safe default behavior: Measures resources and removes a small write probe in each storage directory.
+
+Write/execute flags: --temp-dir and minimum MiB options match the planned workload.
+
+Example:
+```bash
+karakana capacity check
+```
+
 ## config
 
 Purpose: Inspect and validate configuration.
@@ -422,7 +441,7 @@ karakana release notes
 
 Safe default behavior: No publishing by default.
 
-Write/execute flags: --full runs slower local checks
+Write/execute flags: --full preflights capacity before running slower local checks
 
 Example:
 ```bash
