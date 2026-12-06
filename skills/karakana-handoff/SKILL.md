@@ -111,6 +111,25 @@ Load or recover at session and task entry, verify references, perform the bounde
 
 ## Quick Reference
 
+### Reply to an explicit handoff load request
+
+Use the default load output and consult the saved handoff and linked evidence
+when needed. Give the user a self-contained continuation in the reply. Link the
+selected handoff and include:
+
+- The current milestone, completed work, verification and its limits, and any
+  recorded decision that governs continuation. If citing protocol completion,
+  confirm that the receipt names the task trace and the selected handoff.
+- The remaining work and blockers, the recommended next task, the
+  first action and its completion check, and the governing files. Include the
+  decision and evidence in the reply when review is pending.
+- The recommended model, reasoning and conversation guidance. Mark any missing
+  or unconfirmed detail explicitly.
+
+A load request authorizes reading the handoff. Use `--no-create` for a
+load-only request. Treat the next task as continuation guidance until the user
+asks to start it. Use the closeout procedure below when an actual task ends.
+
 ### Close out the exact task trace
 
 When the task has a protocol trace, use its ID for every closeout command. In a
