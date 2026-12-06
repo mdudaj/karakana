@@ -1,13 +1,59 @@
 # Backlog campaigns
 
-The approved group workflow has a local simulator and a supervised fake-worker pilot. Discuss the scope
-and observable checks, get one confirmation for the exact manifest, and test
-how readiness and early decisions behave while work in other projects continues.
-The pilot saves its inbox and state locally. Its transient user service can
-continue after the initiating command returns. Fake workers exercise the
-workflow without running project commands or calling a live model.
+Use Codex Cloud for approved background research and implementation. Discuss
+the scope and observable checks, get confirmation for the exact work group,
+and designate one overall lead. The local simulator and supervised fake-worker
+pilot exercise readiness and recovery without running project commands or
+calling a live model.
 
-## Choose a mode
+## Cloud execution for real work
+
+1. The lead prepares a bounded task brief with project and group IDs, a unique
+   task ID, dependencies, allowed actions, acceptance checks and approved
+   evidence. Select an authorized Codex Cloud environment linked to the right
+   repository. Use a remote-visible source branch and record the expected Git
+   commit. Make required inputs available in approved references the worker can
+   access. Local-only changes, credentials and workstation handoff paths cannot
+   be assumed available in the cloud.
+2. Recheck readiness and submit through Codex Cloud. The brief directs the
+   worker to verify the expected base before work and to record blockers in the
+   cloud task if the base or inputs differ. As soon as submission returns,
+   record the cloud task ID or URL with its project, group, task, base and named
+   lead in a lead-accessible work record that can be opened off the workstation.
+   Link that record from the project handoff before moving on to the next task.
+3. Workers keep progress, blockers, results and verification evidence in the
+   cloud task record. The lead checks it for decisions and dependency release.
+   Once all group acceptance checks pass, the team's designated reporter
+   sends **one private completion notice** to the **overall lead only**, using
+   Dot when assigned. Include the group, result, evidence links and remaining
+   review or integration action. Keep the notice reference with the group.
+   Where the lead reads results directly in the cloud, use the lead's private
+   review record as the completion handoff. The lead owns any wider summary.
+4. After a disconnect, use the saved cloud references to check status and
+   recover results. If the submit result was lost, look up recent cloud tasks
+   by environment and match the unique task ID, repository and base before
+   retrying. Record ambiguous dispatches or missing environments as held and
+   let the lead resolve them. If notice delivery is uncertain, check the
+   completion record and the lead's private conversation before retrying.
+
+The lead can submit and recover approved work in the cloud interface or with
+the Codex CLI. Put the unique task ID at the start of the brief and include it
+in the title when the interface allows.
+
+```bash
+codex cloud exec --env "$CLOUD_ENV_ID" --branch "$SOURCE_BRANCH" "$TASK_BRIEF"
+codex cloud status "$CLOUD_TASK_ID"
+codex cloud list --env "$CLOUD_ENV_ID"
+```
+
+Submission is a live action within the approved scope. Review, integration
+and deployment retain their existing approvals. See the
+[Codex Cloud guide](https://learn.chatgpt.com/docs/cloud) and
+[CLI reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-cloud).
+
+## Local simulation
+
+### Choose a mode
 
 - **Discussion and research** uses `"mode": "research"`. The lead selects
   evidence-gathering tasks and records a checklist for sources, findings
@@ -121,5 +167,5 @@ worktrees through ordinary reviewed maintenance after inspection.
 
 Closing the launching terminal or chat does not stop the user service while
 the host and user service manager remain available. Full logout and offline
-execution depend on the selected host. Live model calls and private off-device
-notifications are pilot work with their own approval.
+execution depend on the selected host. Use the cloud workflow above for work
+that needs to survive a workstation interruption.

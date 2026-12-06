@@ -54,6 +54,19 @@ Capture durable user preferences for workflow, communication, tooling, project p
   provenance in engineering records. Verify retained navigation and the actual
   extracted sharing package; do not promise universal viewer or website access.
 
+## Background Work
+
+- Submit approved background work in Codex Cloud. Record each cloud task
+  reference with its project, group, expected Git base and named overall lead
+  in a lead-accessible work record available off the workstation. Link the
+  record from the project handoff. Use the
+  [background-work runbook](../../docs/backlog-campaigns.md#cloud-execution-for-real-work)
+  to verify the submission or recover after a disconnect.
+- Keep progress, blockers and evidence in the cloud task record. Send one
+  private completion notice only to the overall lead (Dot when assigned) after
+  all group acceptance checks pass. The lead owns any further reporting and
+  checks the existing receipt before sending again.
+
 ## Task Brief Context — Global
 
 - Start every task/next-task brief with context a first-time developer can use:

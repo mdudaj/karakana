@@ -87,6 +87,14 @@ current state, intended outcome, scope/authority and evidence. Follow
 `docs/task-briefs.md`; explicit unknowns and links supplement a self-contained
 opening. Structural context coverage is not readiness or approval.
 
+## Background Work
+
+Submit approved background work through [the Codex Cloud workflow](docs/backlog-campaigns.md#cloud-execution-for-real-work).
+Link each cloud task and its named overall lead from the project handoff.
+The team sends one private completion notice to that lead (Dot when assigned)
+after the group's checks pass. Keep progress and blockers in the cloud task
+record for the lead to review.
+
 ## End Every Task
 
 Every bounded task must finish with an append-only handoff refresh so the next session can load current continuation context.
