@@ -1,0 +1,25 @@
+id: karakana-cloud-background-work
+name: Planning prompts carry the cloud background work policy
+description: Expose the cloud dispatch and completion recipient rules in durable memory.
+suite: skills
+risk_level: medium
+tags:
+  - karakana
+  - background-work
+input:
+  task: "Plan an approved background research group with independent tasks."
+  project: "karakana"
+  skill: "karakana-self-improvement"
+  task_type: "planning"
+expectations:
+  required_sections:
+    - "Project Memory"
+    - "Safety Rules"
+  must_include:
+    - "Submit approved background work in Codex Cloud"
+    - "named overall lead"
+    - "Keep progress, blockers and evidence in the cloud task record"
+    - "private completion notice only to the overall lead (Dot when assigned)"
+    - "all group acceptance checks pass"
+    - "checks the existing receipt before sending again"
+    - "Do not execute Codex."
