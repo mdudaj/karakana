@@ -25,6 +25,13 @@ an older or annotated workbook onto changed canonical content.
 
 Check endpoint existence and coverage in both directions: needs without criteria/tests,
 and tests/features without a justified need. No coverage percentage proves adequacy.
+For access-controlled features, trace a permitted journey and a denied direct
+request through the actual entry points. Verify server-side access enforcement
+even when the control is hidden. Check the foreign record and postcondition
+as well as the response. When permitted use passes and a direct request exposes
+foreign data or changes state, record the scope criterion as Fail and keep it
+open for review. Link to the [feature acceptance map](stories-and-acceptance.md#feature-acceptance-map).
+
 For field authority, native engine JSON and machine schema/diagram sources retain
 ownership; Markdown adds rationale or explicitly proposed amendments. Conflicting or
 unknown authority blocks export. Use [P02](../../../docs/skills/engineering-artifact-catalogue/P02.md),

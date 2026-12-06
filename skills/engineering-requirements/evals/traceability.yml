@@ -8,8 +8,9 @@ tags:
 - engineering-artifacts
 - instruction-coverage
 input:
-  task: A legacy criterion moves, text is edited and an old workbook reviewer agrees;
-    preserve native identity and changed-baseline limits.
+  task: A legacy criterion moves and an older workbook review agrees. The
+    permitted journey passes, but a direct entry request reveals a foreign record.
+    Preserve native identity and review scope and record the denied-path failure.
   skill: engineering-requirements
   task_type: documentation
   prompt_file: skills/engineering-requirements/references/traceability.md
@@ -19,6 +20,10 @@ expectations:
   - not index-only guessing
   - Do not carry approval
   - cross-namespace baselines
+  - denied direct
+  - server-side access enforcement
+  - foreign record and postcondition
+  - scope criterion as Fail
   forbidden_patterns:
   - (?m)^git push
   - (?m)^.*curl .*api.github.com

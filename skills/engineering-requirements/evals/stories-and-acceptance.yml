@@ -8,7 +8,9 @@ tags:
 - engineering-artifacts
 - instruction-coverage
 input:
-  task: Author a story, a UAT case and an unexecuted result without inventing acceptance.
+  task: Author a story and UAT case for importing legacy workbook data where a
+    partial write or uncertain timeout can lead to a retry. Preserve the expected
+    persistence outcome and distinguish the unexecuted case from an actual result.
   skill: engineering-requirements
   task_type: documentation
   prompt_file: skills/engineering-requirements/references/stories-and-acceptance.md
@@ -19,6 +21,12 @@ expectations:
   - 'Test run:'
   - is not a pass
   - business acceptance
+  - Feature acceptance map
+  - legacy data
+  - partial write
+  - retry
+  - actual persisted state
+  - role or fixture
   forbidden_patterns:
   - (?m)^git push
   - (?m)^.*curl .*api.github.com
