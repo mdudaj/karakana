@@ -16,6 +16,7 @@ from karakana.config.loader import load_config
 from karakana.config.validator import validate_config
 from karakana.evals.loader import EvalLoader
 from karakana.release.metadata import package_version
+from karakana.tools.local_capacity import HOLD_GUIDANCE, check_local_capacity
 
 
 @dataclass
@@ -75,14 +76,19 @@ def run_release_check(repo_root: Path, full: bool = False) -> tuple[CheckReport,
     checks.append(CheckResult("starter-skillpack", "pass" if (repo_root / "skillpacks/karakana.yml").exists() else "fail", "skillpacks/karakana.yml"))
     checks.append(CheckResult("eval-discovery", "pass" if EvalLoader(repo_root).load_cases() else "warning", "Eval cases discoverable."))
     if full:
-        for name, command in {
-            "skills-validate": ["./.venv/bin/karakana", "skill", "validate-all"],
-            "skillpacks-validate": ["./.venv/bin/karakana", "skillpack", "validate-all"],
-            "workspaces-validate": ["./.venv/bin/karakana", "workspace", "validate-all"],
-            "evals-run": ["./.venv/bin/karakana", "eval", "run"],
-            "pytest": ["./.venv/bin/python", "-m", "pytest"],
-        }.items():
-            checks.append(_run_check(repo_root, name, command))
+        capacity = check_local_capacity(repo_root)
+        checks.extend(CheckResult(f"local-capacity-{item.name}", item.status, item.message) for item in capacity.checks)
+        if capacity.status == "hold":
+            checks.append(CheckResult("full-validation", "fail", f"Full validation held. {HOLD_GUIDANCE}"))
+        else:
+            for name, command in {
+                "skills-validate": ["./.venv/bin/karakana", "skill", "validate-all"],
+                "skillpacks-validate": ["./.venv/bin/karakana", "skillpack", "validate-all"],
+                "workspaces-validate": ["./.venv/bin/karakana", "workspace", "validate-all"],
+                "evals-run": ["./.venv/bin/karakana", "eval", "run"],
+                "pytest": ["./.venv/bin/python", "-m", "pytest"],
+            }.items():
+                checks.append(_run_check(repo_root, name, command))
     _finish_report(report)
     return report, _write_report(repo_root / ".karakana" / "release" / report.run_id, "release-check", report)
 

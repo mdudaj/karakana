@@ -125,6 +125,13 @@ from karakana.safety.github_writes import MAX_BODY_SIZE, failed_checks, validate
 from karakana.tools.codex_executor import CodexExecutor
 from karakana.tools.github import GitHubPromptGenerator, load_github_event
 from karakana.tools.github_api import GitHubApiClient
+from karakana.tools.local_capacity import (
+    DEFAULT_MEMORY_MIB,
+    DEFAULT_TEMP_MIB,
+    DEFAULT_WORKSPACE_MIB,
+    HOLD_GUIDANCE,
+    check_local_capacity,
+)
 from karakana.traces.schemas import SafetyCheck, TraceArtifact
 from karakana.traces.store import TraceStore
 from karakana.workspaces.activation import WorkspaceActivation
@@ -137,6 +144,7 @@ from karakana.workspaces.validator import WorkspaceValidator
 
 app = typer.Typer(help="Karakana AI agent harness skeleton.")
 action_app = typer.Typer(help="Extract and publish reviewable action artifacts.")
+capacity_app = typer.Typer(help="Check the workstation before costly local work.")
 codex_app = typer.Typer(help="Generate Codex-ready task prompts.")
 config_app = typer.Typer(help="Inspect and validate Karakana configuration.")
 copilot_app = typer.Typer(help="Start GitHub Copilot CLI with Karakana handoff context.")
@@ -163,6 +171,7 @@ trace_app = typer.Typer(help="Inspect local Karakana run traces.")
 workspace_app = typer.Typer(help="Coordinate read-only multi-project workspaces.")
 
 app.add_typer(action_app, name="action")
+app.add_typer(capacity_app, name="capacity")
 app.add_typer(codex_app, name="codex")
 app.add_typer(config_app, name="config")
 app.add_typer(copilot_app, name="copilot")
@@ -203,6 +212,30 @@ def version() -> None:
     typer.echo(f"Package: {metadata['package']}")
     typer.echo(f"Python: {metadata['python']}")
     typer.echo(f"Status: {metadata['status']}")
+
+
+@capacity_app.command("check")
+def capacity_check(
+    temp_dir: Path | None = typer.Option(None, "--temp-dir", help="Directory the planned work will use for temporary files."),
+    memory_mib: int = typer.Option(DEFAULT_MEMORY_MIB, "--min-memory-mib", min=1),
+    temp_mib: int = typer.Option(DEFAULT_TEMP_MIB, "--min-temp-mib", min=1),
+    workspace_mib: int = typer.Option(DEFAULT_WORKSPACE_MIB, "--min-workspace-mib", min=1),
+    json_output: bool = typer.Option(False, "--json", help="Print a JSON capacity report."),
+) -> None:
+    """Check current memory, load and writable storage before local work."""
+    report = check_local_capacity(
+        Path.cwd(), temp_dir=temp_dir, memory_mib=memory_mib, temp_mib=temp_mib, workspace_mib=workspace_mib,
+    )
+    if json_output:
+        typer.echo(json.dumps(report.to_dict(), indent=2))
+    else:
+        typer.echo(f"Local capacity: {report.status}")
+        for check in report.checks:
+            typer.echo(f"{check.status}: {check.name} - {check.message}")
+        if report.status == "hold":
+            typer.echo(HOLD_GUIDANCE)
+    if report.status == "hold":
+        raise typer.Exit(code=2)
 
 
 @app.command()
