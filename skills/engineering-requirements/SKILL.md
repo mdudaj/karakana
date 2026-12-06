@@ -2,7 +2,7 @@
 name: engineering-requirements
 description: Author or revise Markdown PRDs, requirements, user stories, acceptance
   criteria and traceability from resolved project intent and source evidence.
-version: 0.2.4
+version: 0.2.5
 risk_level: medium
 category: documentation
 scope: bundled
@@ -84,6 +84,30 @@ Conditional guidance:
 - For PRD, needs, scope or requirement revision, read [references/requirements.md](references/requirements.md).
 - For stories, acceptance criteria or test/UAT definitions, read [references/stories-and-acceptance.md](references/stories-and-acceptance.md).
 - For links, changed baselines or native engine ownership, read [references/traceability.md](references/traceability.md).
+
+### Feature design and verification
+
+Use this checklist within the existing [engineering process](../../docs/engineering-process.md).
+Record the needed decisions in the governing feature artifacts and use one
+[acceptance map](references/stories-and-acceptance.md#feature-acceptance-map).
+Scale the artifacts and proof to the feature's risk.
+
+| Stage | Check and record |
+| --- | --- |
+| Intake and scope | Identify the actor, unmet job, trigger, expected outcome, scope and authority. Inspect the current entry points, governing requirements, services, data contracts and tests. Record unsettled decisions with their owner and next action. |
+| Normal journey and design | Follow what the actor does through the supported entry point. Define relevant input/output, persistence, role, visibility and state contracts. Assign each responsibility to an existing service or component where it fits. Trace each material outcome to an acceptance criterion. |
+| Risks and failure states | Select relevant invalid or legacy data, foreign scope, missing dependencies, integration failure, duplicate or concurrent requests and retries. Specify expected commits, rollbacks, replay outcomes, feedback and audit events. Apply project authority and applicable privacy, accessibility, integrity, performance and recovery rules. |
+| Implementation preflight | Confirm the bounded change, tools, environment, test data, dependencies and read/write authority. Link governing artifacts and the entry point to verify. Hold affected implementation when a material decision, authority or proof prerequisite remains open. Record the owner, exact next action and any approved exception's limit. |
+| Verification and review | Use the acceptance map to verify the normal journey, relevant failure paths and direct-entry permissions. Inspect the diff and appropriate regression scope. Preserve observed evidence and keep the review decision separate from test outcomes. |
+| Release and handoff | Where already authorized, record the immutable release, configuration or migrations, recovery path, observability and owners. Record completed checks, limits and next action. Feed a repeated miss into the governing guidance or regression coverage. |
+
+For a bounded presentation correction, a short acceptance record and focused
+regression can suffice. Imports can require schema validation, deduplication,
+atomicity and retry proof. Identity and payment features may also require
+explicit authority, role and data boundaries, and recovery evidence under the
+project's existing gate. Use WCAG 2.2 and the project component system when
+applicable to the interface, and the project's current security and data
+conventions for the feature's actual exposures.
 
 For an accompanying workbook, use engineering-workbooks and the
 [P02 opt-in tool guide](../../docs/skills/engineering-artifact-catalogue/P02.md).

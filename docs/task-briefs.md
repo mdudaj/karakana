@@ -34,6 +34,15 @@ their histories. Mark missing facts unconfirmed with an evidence/decision owner
 and next action. Never manufacture users, business benefit, priorities, dates,
 parent feature or approval. Mechanical work may need only a few sentences.
 
+## Feature verification
+
+For a feature brief, link the [acceptance map](../skills/engineering-requirements/references/stories-and-acceptance.md#feature-acceptance-map)
+from the governing artifact or include its smallest useful equivalent. Name the
+normal entry point, applicable role or fixture, expected result, and evidence to
+collect for each material criterion. Include a recovery or denied direct-entry
+case when those boundaries matter. Record open decisions with their owners and
+separate expected evidence, observed results and approval.
+
 ## First-encounter review
 
 Read only the opening. Can a new developer state what product this serves, the
