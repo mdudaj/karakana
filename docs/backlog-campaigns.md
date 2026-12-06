@@ -1,10 +1,28 @@
 # Backlog campaigns
 
-Use Codex Cloud for approved background research and implementation. Discuss
-the scope and observable checks, get confirmation for the exact work group,
-and designate one overall lead. The local simulator and supervised fake-worker
-pilot exercise readiness and recovery without running project commands or
-calling a live model.
+Use Codex Cloud for approved background research and implementation that can
+run there. Discuss the scope and observable checks, get confirmation for the
+exact work group, and designate one overall lead. The local simulator and
+supervised fake-worker pilot exercise readiness and recovery without running
+project commands or calling a live model.
+
+## Choose where each task runs
+
+In the task brief, record the execution location, why it fits, and what must
+be available to verify the result. Classify separate steps when a task needs
+both locations.
+
+| Location | When it fits | What to record |
+| --- | --- | --- |
+| Codex Cloud | The authorized environment can access the expected repository revision, tools, dependencies and permitted evidence. Examples include source review, documentation and tests with portable fixtures. | Repository and expected commit, environment, permitted inputs, acceptance checks and named lead. |
+| Local | The step needs an unpublished change, workstation tool, local service, hardware or data that must stay local. Run these approved steps in an attended session. | The local dependency, exact check or preparation step, and how the result is recorded. |
+| Both in separate steps | Local preparation makes approved inputs available to a cloud reviewer, or cloud results feed a check that needs the workstation. | The order, owner and output of each step, and what makes the next step ready. |
+
+A cloud-capable task stays held until its approved inputs and environment are
+available. Record the missing prerequisite and owner. If submission is
+uncertain, reconcile the cloud task list before retrying. For example, first
+verify unpublished design commits and prepare review evidence locally, then
+submit the review once the approved cloud environment can read both.
 
 ## Cloud execution for real work
 

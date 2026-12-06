@@ -89,7 +89,11 @@ opening. Structural context coverage is not readiness or approval.
 
 ## Background Work
 
-Submit approved background work through [the Codex Cloud workflow](docs/backlog-campaigns.md#cloud-execution-for-real-work).
+Record where each step will run before dispatching background or mixed work.
+Use the [execution guide](docs/backlog-campaigns.md#choose-where-each-task-runs)
+to identify workstation dependencies and cloud prerequisites. Submit ready,
+approved background steps through the
+[Codex Cloud workflow](docs/backlog-campaigns.md#cloud-execution-for-real-work).
 Link each cloud task and its named overall lead from the project handoff.
 The team sends one private completion notice to that lead (Dot when assigned)
 after the group's checks pass. Keep progress and blockers in the cloud task

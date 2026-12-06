@@ -19,6 +19,9 @@
 
 [Inspect, resolve or implement in bounded steps; preserve accepted decisions.]
 
+[For background or mixed work, name the execution location for each step,
+its prerequisites, and who provides the output needed by the next step.]
+
 ## Non-goals, dependencies and risks
 
 [Boundaries, remaining uncertainties, their owner and exact next action.]
