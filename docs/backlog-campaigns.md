@@ -1,11 +1,11 @@
 # Backlog campaigns
 
-Stage 1 is a local simulator for the approved group workflow. Discuss the scope
+The approved group workflow has a local simulator and a supervised fake-worker pilot. Discuss the scope
 and observable checks, get one confirmation for the exact manifest, and test
 how readiness and early decisions behave while work in other projects continues.
-Future worker stages will provide supervised background execution and a private
-notification channel. This simulator writes its inbox and state locally. It
-does not run the approved project commands or launch model workers.
+The pilot saves its inbox and state locally. Its transient user service can
+continue after the initiating command returns. Fake workers exercise the
+workflow without running project commands or calling a live model.
 
 From the Karakana harness root on a Unix workstation, prepare a JSON manifest
 using workspace project IDs. Each repository should be a clean checkout. Use
@@ -71,8 +71,34 @@ open decisions or queued claims yield a nonzero status. Results labeled
 `simulation_complete` are evidence of the workflow test. Real task verification,
 owner acceptance, publication and deployment use their established gates.
 
+## Supervised pilot
+
+On a Linux host with a running systemd user manager, start a newly approved
+campaign as a transient service. The ordinary `status` command reads its
+results and inbox from another session. A simulated blocker can be injected
+with `--block-task` on `start`.
+
+```bash
+karakana campaign start CAMPAIGN_ID --seconds 300
+karakana campaign status CAMPAIGN_ID
+karakana campaign pause CAMPAIGN_ID
+karakana campaign resume CAMPAIGN_ID
+karakana campaign cancel CAMPAIGN_ID
+```
+
+Pause stops new work and lets already-claimed work finish. Resume continues
+under the existing deadline. An expired budget requires an explicit new
+`--seconds`. Cancellation stops the exact campaign's user service and
+preserves evidence. A restart reads saved receipts first. It can retry an
+interruption once, after the previous worker's liveness lock is released.
+
 Runtime data lives beneath the ignored `.karakana/campaigns/` directory.
-An interrupted active claim remains visible on reopen. Stage 1 preserves the
-claim for inspection instead of guessing that its process is gone. Do not
-delete active state as a recovery mechanism. Live process reconciliation and
-external delivery receipts belong to the next worker stages.
+Each supervised attempt has its own receipt, worker log and pinned detached
+Git worktree. The fake adapter skips checkout so it does not run repository
+hooks or filters. Preserve attempt evidence during recovery. Remove retained
+worktrees through ordinary reviewed maintenance after inspection.
+
+Closing the launching terminal or chat does not stop the user service while
+the host and user service manager remain available. Full logout and offline
+execution depend on the selected host. Live model calls and private off-device
+notifications are pilot work with their own approval.

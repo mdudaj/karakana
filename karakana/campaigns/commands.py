@@ -11,6 +11,7 @@ from .manifest import build_manifest
 from .preflight import preflight
 from .runner import simulate
 from .store import CampaignStore, NotReady
+from .supervisor import start_service, stop_service
 
 app = typer.Typer(help="Plan, approve and simulate a local backlog campaign.")
 
@@ -71,6 +72,58 @@ def run_simulation(
         _fail(error)
     if result["state"] != "simulation_complete":
         raise typer.Exit(1)
+
+
+@app.command()
+def start(
+    campaign_id: str,
+    seconds: Annotated[int, typer.Option(min=1, max=7200)] = 900,
+    block_task: Annotated[list[str] | None, typer.Option("--block-task")] = None,
+) -> None:
+    """Start an approved campaign in a detached user service with fake workers."""
+    try:
+        store = CampaignStore(Path.cwd())
+        store.supervise(campaign_id, seconds=seconds, blocked=tuple(block_task or ()))
+        start_service(store, campaign_id)
+        _show(store.status(campaign_id))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command()
+def pause(campaign_id: str) -> None:
+    """Pause new claims while already-running workers finish."""
+    try:
+        store = CampaignStore(Path.cwd())
+        store.set_control(campaign_id, "paused")
+        _show(store.status(campaign_id))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command()
+def resume(
+    campaign_id: str, seconds: Annotated[int | None, typer.Option(min=1, max=7200)] = None,
+) -> None:
+    """Resume using the existing budget, or set an explicit new time budget."""
+    try:
+        store = CampaignStore(Path.cwd())
+        store.supervise(campaign_id, seconds=seconds, blocked=None)
+        start_service(store, campaign_id)
+        _show(store.status(campaign_id))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command()
+def cancel(campaign_id: str) -> None:
+    """Cancel new work and stop this campaign's supervised processes."""
+    try:
+        store = CampaignStore(Path.cwd())
+        stop_service(store, campaign_id)
+        _show(store.status(campaign_id))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
 
 
 @app.command()

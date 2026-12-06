@@ -170,22 +170,23 @@ karakana workspace status
 
 ## campaign
 
-Purpose: Check and simulate an approved backlog group.
+Purpose: Check and supervise an approved backlog simulation.
 
 Common commands:
 ```bash
 karakana campaign plan <manifest.json>
 karakana campaign preflight <id>
+karakana campaign start <id>
 karakana campaign status <id>
 ```
 
-Safe default behavior: Local state with simulated workers.
+Safe default behavior: Local state and a transient user service with simulated workers.
 
 Write/execute flags: approve <id> --digest <sha256>
 
 Example:
 ```bash
-karakana campaign simulate <id>
+karakana campaign start <id> --seconds 300
 ```
 
 ## model
