@@ -30,6 +30,11 @@ expectations:
     - "A pass on an older task cannot close the current task"
     - "Check the actual default load"
     - "model and reasoning, and whether to open a fresh conversation"
+    - "Reply to an explicit handoff load request"
+    - "verification and its limits"
+    - "first action and its completion check"
+    - "recommended model, reasoning and conversation"
+    - "A load request authorizes reading the handoff."
   required_sections:
     - "Safety rules"
     - "Output format"
