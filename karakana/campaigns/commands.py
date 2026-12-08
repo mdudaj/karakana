@@ -151,13 +151,55 @@ def issue_groups(manifest: Path) -> None:
 def complete_group(
     group_id: str, evidence: Path,
     project: Annotated[str, typer.Option("--project")],
+    reviewer: Annotated[str, typer.Option("--reviewer")],
     reviewed: Annotated[bool, typer.Option("--reviewed")] = False,
 ) -> None:
-    """Record a completion notice after the lead verifies the whole checklist."""
+    """Record a completion notice after the assigned reviewer verifies the whole checklist."""
     try:
         files = json.loads(evidence.read_text(encoding="utf-8"), object_pairs_hook=_object)
-        receipt = WorkGroupStore(Path.cwd()).complete(project, group_id, files, reviewed=reviewed)
+        receipt = WorkGroupStore(Path.cwd()).complete(project, group_id, files, reviewer=reviewer, reviewed=reviewed)
         _show(notice_snapshot(receipt, project))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("assign-reviewer")
+def assign_group_reviewer(
+    group_id: str,
+    project: Annotated[str, typer.Option("--project")],
+    reviewer: Annotated[str, typer.Option("--reviewer")],
+    workers: Annotated[list[str], typer.Option("--worker")],
+) -> None:
+    """Assign an independent reviewer and the workers for a pending legacy group."""
+    try:
+        WorkGroupStore(Path.cwd()).assign_reviewer(project, group_id, reviewer, workers)
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("attention")
+def open_group_attention(
+    group_id: str, attention_id: str, details: Path,
+    project: Annotated[str, typer.Option("--project")],
+) -> None:
+    """Record an open issue that requires a person to act."""
+    try:
+        item = json.loads(details.read_text(encoding="utf-8"), object_pairs_hook=_object)
+        if not isinstance(item, dict) or set(item) != {"reason", "owner", "next_action", "reference"}:
+            raise ValueError("Attention details require reason, owner, next_action and reference.")
+        _show(WorkGroupStore(Path.cwd()).open_attention(project, group_id, attention_id, **item))
+    except (OSError, ValueError, sqlite3.Error) as error:
+        _fail(error)
+
+
+@app.command("resolve-attention")
+def resolve_group_attention(
+    group_id: str, attention_id: str,
+    project: Annotated[str, typer.Option("--project")],
+) -> None:
+    """Clear the specified attention item so group work can continue."""
+    try:
+        WorkGroupStore(Path.cwd()).resolve_attention(project, group_id, attention_id)
     except (OSError, ValueError, sqlite3.Error) as error:
         _fail(error)
 
@@ -167,27 +209,30 @@ def group_notices(
     project: Annotated[str, typer.Option("--project")],
     all_groups: Annotated[bool, typer.Option("--all")] = False,
     markdown: Annotated[bool, typer.Option("--markdown")] = False,
-    details: Annotated[bool, typer.Option("--details", help="Inspect private local evidence and checklist details.")] = False,
+    details: Annotated[bool, typer.Option("--details", help="Inspect private assignments, evidence and attention history.")] = False,
 ) -> None:
-    """Read persistent completion notices, optionally including issued groups."""
+    """Read completed and open attention notices. Use --all to include pending groups."""
     try:
-        groups = WorkGroupStore(Path.cwd()).list(project, completed_only=not all_groups)
+        groups = WorkGroupStore(Path.cwd()).list(project, attention=True)
+        notices = [(group, notice_snapshot(group, project)) for group in groups]
         if details and markdown:
             raise ValueError("Use --details with JSON output only.")
         if not markdown:
-            _show({"groups": groups if details else [
-                notice_snapshot(group, project) if group["completed_at"] else
-                {"project": project, "id": group["id"], "mode": group["mode"], "state": "pending"}
-                for group in groups]})
+            _show({"groups": [
+                group if details else notice or {
+                    "project": project, "id": group["id"], "mode": group["mode"], "state": "pending",
+                }
+                for group, notice in notices if notice or all_groups
+            ]})
             return
         from karakana.handoffs.summary import render_completion_notices
 
         typer.echo("# Work group notices")
         typer.echo(f"\nProject: {project}\n")
         typer.echo(render_completion_notices(project, groups))
-        issued = [group["id"] for group in groups if not group["completed_at"]]
+        issued = [group["id"] for group, notice in notices if all_groups and not notice]
         if issued:
-            typer.echo("\nAwaiting review: " + ", ".join(issued))
+            typer.echo("\nPending work groups: " + ", ".join(issued))
     except (OSError, ValueError, sqlite3.Error) as error:
         _fail(error)
 
