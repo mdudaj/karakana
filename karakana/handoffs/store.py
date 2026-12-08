@@ -72,15 +72,27 @@ class HandoffStore:
             inherited = saved[0].completion_notices if saved else ()
         warning = ""
         try:
-            notices = WorkGroupStore(self.repo_root).list(project, completed_only=True)
+            notices = WorkGroupStore(self.repo_root).list(project, attention=True)
         except (OSError, ValueError, sqlite3.Error):
             notices = []
-            warning = "The current work group ledger is unavailable. Review the saved completion snapshot."
+            warning = "The current work group ledger is unavailable. Review the saved work group notices."
         merged = {}
-        for item in (*inherited, *notices):
+        for item in inherited:
             if snapshot := notice_snapshot(item, project):
-                merged[snapshot["id"]] = snapshot
-        return sorted(merged.values(), key=lambda item: item["completed_at"], reverse=True), warning
+                previous = merged.get(snapshot["id"])
+                if previous is None or previous["state"] != "completed" or snapshot["state"] == "completed":
+                    merged[snapshot["id"]] = snapshot
+        for group in notices:
+            group_id = group["id"]
+            previous = merged.get(group_id)
+            snapshot = notice_snapshot(group, project)
+            if snapshot and (snapshot["state"] == "completed" or not previous or previous["state"] != "completed"):
+                merged[group_id] = snapshot
+            elif group.get("attention_history") and previous and previous["state"] == "needs_attention":
+                del merged[group_id]
+        return sorted(
+            merged.values(), key=lambda item: item.get("completed_at") or item["opened_at"], reverse=True,
+        ), warning
 
     def run_dir(self, handoff_id: str, project: str | None = None) -> Path:
         if not handoff_id or Path(handoff_id).name != handoff_id:

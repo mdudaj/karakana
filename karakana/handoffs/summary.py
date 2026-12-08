@@ -164,13 +164,25 @@ def render_completion_notices(project: str, items: list) -> str:
     notices = ["## Completed work groups", ""]
     from karakana.campaigns.completions import notice_snapshot
 
-    completed = [notice for item in items if (notice := notice_snapshot(item, project))]
-    if not completed:
-        return "\n".join([*notices, "No completion notices for this project."])
-    notices.append(f"{len(completed)} completed work group(s) for this project.")
-    for item in completed:
-        date = item["completed_at"][:10]
-        notices.append(f"- {_plain(item['id'])} ({_plain(date)}): completed")
+    completed = []
+    attention = []
+    for item in items:
+        notice = notice_snapshot(item, project)
+        if notice:
+            (completed if notice["state"] == "completed" else attention).append(notice)
+    if completed:
+        notices.append(f"{len(completed)} completed work group(s) for this project.")
+        for item in completed:
+            date = item["completed_at"][:10]
+            notices.append(f"- {_plain(item['id'])} ({_plain(date)}): completed")
+    else:
+        notices.append("No completion notices for this project.")
+    if attention:
+        notices.extend(["", "## Work groups needing attention", ""])
+        for item in attention:
+            date = item["opened_at"][:10]
+            notices.append(f"- {_plain(item['id'])} ({_plain(date)}): needs attention")
+        notices.extend(["", f"See private details with `karakana campaign notices --project {project} --details`."])
     return "\n".join(notices)
 
 
