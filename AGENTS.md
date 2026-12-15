@@ -298,6 +298,13 @@ Features with UX impact must have requirements that describe both intended behav
 
 ## Pull Request Expectations
 
+Follow the [group integration workflow](docs/engineering-process.md#delivering-an-approved-group).
+Record explicit group approval once and reuse it for the named changes, repositories,
+targets and actions. Carry each authorized PR through review, passing checks and
+squash merge without repeated confirmation. Recheck the head and target after each
+merge and repeat affected checks. Record the resulting revision or blocker per PR.
+PR-only approval excludes merge. Deployment needs its own authorization.
+
 Use reviewable patches and pull requests for all repository changes.
 Create or switch to a task branch before editing files.
 Every behavior change should include tests or eval coverage.

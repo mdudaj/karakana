@@ -35,6 +35,23 @@ Links provide optional detail for routine decision review.
 Technical review still requires inspecting relevant code and evidence."""
 
 
+def render_delivery_guidance() -> str:
+    """Integration instructions only. The caller must verify actual authority and evidence."""
+    return """The single-milestone default permits parallel branch preparation for an explicitly
+approved group of independent changes. Integrate sequentially, including across repositories.
+Carry each authorized PR through review, passing checks
+and squash merge. Record explicit group approval once with its source, named changes,
+repositories, targets and allowed actions. Reuse it without asking again for covered
+steps. Implementation alone does not authorize GitHub writes. PR-only approval stops
+before merge. New scope, revoked authority or an unclear target holds the affected action.
+For each PR, inspect the diff, resolve blocking findings and satisfy required reviews.
+Verify passing checks on the current candidate and record any missing CI. Hold failures,
+pending required checks and unresolved review requests. Integrate in order. Recheck
+the head and target before each merge, repeat affected review and checks after changes,
+pin the expected head and verify the merged revision. Record PR links, evidence and
+blockers in the handoff. Deployment requires separate approval."""
+
+
 def render_engineering_process() -> str:
     """Keep primary agent entrypoints aligned without duplicating skill bodies."""
     recommendation = render_recommendation_guidance().replace("\n", "\n  ")
@@ -61,6 +78,7 @@ Follow the tailored lifecycle in docs/engineering-process.md when available.
   Record commands, results, revision/environment, skipped checks and residual risk.
 - Review: inspect the diff and acceptance evidence; resolve P0/P1 findings.
   Self-review is not independent review; required checks must pass before claiming completion.
+- Integration: {render_delivery_guidance()}
 - Release only when authorized: verify target, release, recovery and post-deploy behavior.
   Implemented, verified, merged, deployed and accepted are distinct states.
 - Handoff: record remaining work, next exact action/model/conversation; protect repeated

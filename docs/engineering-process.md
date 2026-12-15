@@ -7,11 +7,40 @@ project contracts and authorization boundaries remain in force.
 
 Global delivery policy agreed on 2026-09-27:
 
-- One active milestone, one branch and one coherent PR.
+- Default to one active milestone, one branch and one coherent PR.
 - Size work for roughly half to one day of implementation, then verification/review.
 - Finish the squash merge and release checks before starting the next milestone.
 - Record implemented, verified, merged, deployed and accepted separately.
 - Collect clarifications in the shared workbook while configurable implementation continues.
+
+An explicitly approved group may prepare independent changes in parallel on
+separate branches. Keep one PR per change and integrate in order. A named
+group may span repositories only where the authorization covers each one.
+
+### Delivering an approved group
+
+1. Record the user's approval and its source in the task record. List named
+   changes, repositories, targets and allowed actions. A change can be named
+   before its PR number exists. Add PR links as they become available. Carry
+   the record into the handoff and check for later revisions or withdrawal.
+2. Reuse explicit permission for publishing branches, opening PRs and squash
+   merging the covered work. Do not ask again for a covered step. Implementation
+   or assessment alone grants no GitHub write permission. A PR-only request
+   stops before merge. Hold only the affected action if authority is missing.
+3. For each PR inspect the diff against the intended base, resolve blocking
+   findings, satisfy required reviews and run the applicable tests. Check CI
+   and branch requirements. A missing optional CI run must be recorded as
+   absent alongside local evidence. A missing required check blocks the merge.
+4. Before each merge verify the current head, target and combined changes.
+   Repeat affected review and checks when either revision changes, including
+   after an earlier PR merges. Hold failures, pending checks and unresolved
+   review requests. Squash merge with the expected head and verify the resulting
+   revision and content on the target. Continue through the approved group.
+5. Record the PR, reviewed revisions, test evidence, merge SHA or exact blocker
+   for each item. A group receipt or protocol check cannot replace these checks.
+   Keep deployment, live data changes and unrelated work outside merge approval.
+
+### Milestone sizing and release
 
 Split oversized scope before starting. Keep queued milestones inactive and keep
 repository boundaries intact; complete cross-repository milestones sequentially.

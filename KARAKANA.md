@@ -62,9 +62,11 @@ Check prerequisite artifacts before non-trivial implementation, and all required
 artifacts at completion. Presence checks are not substantive approval or proof
 of passing tests. Preserve request type, scope and external-action permissions.
 Subsequent implementation follows the global mergeable milestone policy in that
-document: one active milestone/branch/PR, bounded sizing, finish squash merge and
-release checks before the next, separate delivery states, and workbook clarifications
-alongside configurable implementation.
+document. Default to one active milestone per branch and PR. Reuse explicit group
+approval only for its named repositories, changes, targets and actions. Independent
+branches may proceed in parallel when approved. Review each PR, require passing
+checks on the current candidate and squash merge in order when authorized. Verify
+each merged revision. Keep deployment and acceptance separate.
 
 Across all managed projects, offer a preferred evidence-backed proposal and
 meaningful alternatives before requesting input or waiting for decisions. Record
