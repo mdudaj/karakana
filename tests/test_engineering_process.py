@@ -125,3 +125,27 @@ def test_shared_guidance_reaches_protocol_and_coding_handoff():
             "Technical review still requires inspecting relevant code and evidence",
         ):
             assert requirement in " ".join(output.split())
+
+
+@pytest.mark.parametrize("details", [True, False])
+def test_group_authority_and_individual_merge_gates_survive_handoff(details):
+    from karakana.handoffs.continuation import render_continuation
+    from karakana.protocols.lifecycle import render_delivery_guidance, render_engineering_process
+
+    rule = " ".join(render_delivery_guidance().split())
+    for output in (render_engineering_process(), render_continuation({}, details=details)):
+        assert rule in " ".join(output.split())
+    for safeguard in (
+        "Record explicit group approval once with its source, named changes, repositories, targets and allowed actions",
+        "Reuse it without asking again for covered steps",
+        "Implementation alone does not authorize GitHub writes",
+        "PR-only approval stops before merge",
+        "revoked authority",
+        "For each PR, inspect the diff",
+        "passing checks on the current candidate",
+        "pending required checks",
+        "repeat affected review and checks after changes",
+        "pin the expected head and verify the merged revision",
+        "Deployment requires separate approval",
+    ):
+        assert safeguard in rule

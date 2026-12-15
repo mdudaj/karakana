@@ -35,7 +35,7 @@ provenance explicit; test fixtures must not populate real handoff stores.
 
 ## Mergeable Implementation Milestones
 
-For subsequent implementation, use one active milestone, one branch and one
+By default use one active milestone, one branch and one
 coherent PR. Size work for roughly half to one day of implementation, then
 verification/review. Finish the squash merge and release checks before starting
 the next milestone. Record implemented, verified, merged, deployed and accepted
@@ -48,10 +48,13 @@ within existing authority. An unresolved decision holds only affected behavior
 or activation, unless it prevents safe implementation. Comments do not themselves
 authorize merges, external writes, deployment or access changes.
 
-Split oversized work into coherent milestones before implementation. Queued work
-is not active work; do not start another milestone while integration or applicable
-release checks remain unfinished. For cross-repository requests, complete each
-repository milestone sequentially. Keep the target duration an estimate rather
+Split oversized work into coherent milestones before implementation. Independent
+changes in an explicitly approved group may proceed on separate branches in
+parallel. Record the approval source, named changes, repositories, targets and
+actions. Reuse covered authority without another prompt. Integrate sequentially
+after per-PR review and passing checks, rechecking each head and current target.
+Verify and record each squash merge. Hold unapproved changes and failed gates.
+PR-only approval excludes merge. Deployment needs separate authorization. Keep the target duration an estimate rather
 than weakening verification or silently dropping scope. Legacy consolidation
 requires preservation and path-by-path disposition before cleanup.
 
