@@ -18,12 +18,19 @@ def test_complete_legacy_prompt_bytes_match_pre_refactor_baseline(tmp_path, case
     if case["case"] != "fallback": (tmp_path / "KARAKANA.md").write_text("# Contract\n\nProject contract content.\n")
     if case["case"] == "missing_memory": (tmp_path / "ubongo/projects/karakana/overview.md").unlink()
     prompt = compose_planning_prompt("karakana", "example-skill", "Review selected scope", tmp_path, **case["kwargs"])
-    # KDX-12 intentionally adds one conditional guidance block. Preserve the
-    # historical S1 fixture and verify every other legacy byte is unchanged.
+    # Preserve the S1 fixture. Only the two approved shared guidance blocks
+    # may differ. Test the delivery safeguards separately in test_engineering_process.
     from karakana.briefs import render_brief_guidance
-    addition = "- Task brief context: " + render_brief_guidance().replace("\n", "\n  ") + "\n"
-    assert prompt.count(addition) == 1
-    raw = prompt.replace(addition, "", 1).encode()
+    from karakana.protocols.lifecycle import render_delivery_guidance
+
+    additions = (
+        "- Task brief context: " + render_brief_guidance().replace("\n", "\n  ") + "\n",
+        "- Integration: " + render_delivery_guidance() + "\n",
+    )
+    for addition in additions:
+        assert prompt.count(addition) == 1
+        prompt = prompt.replace(addition, "", 1)
+    raw = prompt.encode()
     assert len(raw) == case["bytes"]
     assert hashlib.sha256(raw).hexdigest() == case["sha256"]
 

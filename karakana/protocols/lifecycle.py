@@ -37,7 +37,9 @@ Technical review still requires inspecting relevant code and evidence."""
 
 def render_delivery_guidance() -> str:
     """Integration instructions only. The caller must verify actual authority and evidence."""
-    return """For approved implementation, carry each authorized PR through review, passing checks
+    return """The single-milestone default permits parallel branch preparation for an explicitly
+approved group of independent changes. Integrate sequentially, including across repositories.
+Carry each authorized PR through review, passing checks
 and squash merge. Record explicit group approval once with its source, named changes,
 repositories, targets and allowed actions. Reuse it without asking again for covered
 steps. Implementation alone does not authorize GitHub writes. PR-only approval stops
@@ -82,15 +84,15 @@ Follow the tailored lifecycle in docs/engineering-process.md when available.
 - Handoff: record remaining work, next exact action/model/conversation; protect repeated
   failures with tests/evals. Attach the handoff then run protocol check --trace <id> --stage completion.
   After two failed diagnostic attempts, stop speculation and replan.
-Default to one active milestone, one branch and one coherent PR.
-An explicitly approved group can prepare independent changes in parallel on separate branches.
+For subsequent implementation, use one active milestone, one branch and one coherent PR.
 Size work for roughly half to one day of implementation, then verification/review.
 Finish the squash merge and release checks before starting the next milestone.
 Record implemented, verified, merged, deployed and accepted separately, with evidence.
 Collect clarifications in the shared workbook while configurable implementation continues.
 Unresolved decisions hold only affected behavior or activation; use reversible defaults
 within existing authority. Workbook comments do not authorize external actions.
-Keep project boundaries intact and integrate across repositories sequentially. These are delivery instructions, not an automatic merge/deploy controller.
+Keep project boundaries intact; a cross-repository request completes each milestone
+sequentially. These are delivery instructions, not an automatic merge/deploy controller.
 Tailor to risk: small mechanical work needs a concise record, not a new PRD/ADR.
 One artifact may cover several concerns only when its content genuinely covers them.
 Artifact checks establish file presence; research closeouts also check required

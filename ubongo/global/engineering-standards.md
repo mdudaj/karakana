@@ -54,7 +54,8 @@ parallel. Record the approval source, named changes, repositories, targets and
 actions. Reuse covered authority without another prompt. Integrate sequentially
 after per-PR review and passing checks, rechecking each head and current target.
 Verify and record each squash merge. Hold unapproved changes and failed gates.
-PR-only approval excludes merge. Deployment needs separate authorization. Keep the target duration an estimate rather
+PR-only approval excludes merge. Deployment needs separate authorization.
+Keep the target duration an estimate rather
 than weakening verification or silently dropping scope. Legacy consolidation
 requires preservation and path-by-path disposition before cleanup.
 
