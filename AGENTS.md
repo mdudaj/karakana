@@ -300,7 +300,10 @@ Features with UX impact must have requirements that describe both intended behav
 
 Follow the [group integration workflow](docs/engineering-process.md#delivering-an-approved-group).
 Record explicit group approval once and reuse it for the named changes, repositories,
-targets and actions. Carry each authorized PR through review, passing checks and
+targets and actions. Approval of a named implementation group is the owner's
+explicit opt-in to publish task branches, open PRs and squash merge for those
+repositories and targets. Respect narrower scope, including local-only work.
+Carry each authorized PR through review, passing checks and
 squash merge without repeated confirmation. Recheck the head and target after each
 merge and repeat affected checks. Record the resulting revision or blocker per PR.
 PR-only approval excludes merge. Deployment needs its own authorization.

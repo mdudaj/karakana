@@ -135,10 +135,14 @@ def test_group_authority_and_individual_merge_gates_survive_handoff(details):
     rule = " ".join(render_delivery_guidance().split())
     for output in (render_engineering_process(), render_continuation({}, details=details)):
         assert rule in " ".join(output.split())
+    assert "Implementation alone does not authorize GitHub writes" not in rule
     for safeguard in (
         "Record explicit group approval once with its source, named changes, repositories, targets and allowed actions",
         "Reuse it without asking again for covered steps",
-        "Implementation alone does not authorize GitHub writes",
+        "User approval of a named implementation group includes publishing its task branches, opening PRs and squash merging after review and passing checks",
+        "Local-only approval excludes GitHub writes",
+        "Planning, assessment and standalone implementation requests grant no GitHub authority",
+        "Respect narrower instructions",
         "PR-only approval stops before merge",
         "revoked authority",
         "For each PR, inspect the diff",

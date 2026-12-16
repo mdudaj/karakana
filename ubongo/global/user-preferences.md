@@ -27,8 +27,11 @@ Capture durable user preferences for workflow, communication, tooling, project p
   `ubongo/global/engineering-standards.md`: one active milestone, one branch and
   one coherent PR; roughly half to one day of implementation followed by
   verification/review; finish squash merge and release checks before the next.
-  For explicitly approved groups, reuse the recorded scope without another
-  prompt. Independent branches may proceed in parallel. Review each PR, verify
+  When I approve a named implementation group, publish the covered task
+  branches, open PRs and squash merge after review and passing checks without
+  another permission prompt. Apply this to the identified repositories and
+  targets only. Respect any narrower instruction, including local-only and
+  PR-only work. Independent branches may proceed in parallel. Review each PR, verify
   passing checks against the current target and squash merge in order within
   the approved scope. Verify the resulting revisions. Deployment stays separate.
   Record implemented, verified, merged, deployed and accepted separately.
