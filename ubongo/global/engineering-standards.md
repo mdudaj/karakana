@@ -51,7 +51,10 @@ authorize merges, external writes, deployment or access changes.
 Split oversized work into coherent milestones before implementation. Independent
 changes in an explicitly approved group may proceed on separate branches in
 parallel. Record the approval source, named changes, repositories, targets and
-actions. Reuse covered authority without another prompt. Integrate sequentially
+actions. Approval of a named implementation group includes publishing task
+branches, opening PRs and squash merging after review and checks for the
+identified repositories and targets. Respect local-only and other narrower
+instructions. Reuse covered authority without another prompt. Integrate sequentially
 after per-PR review and passing checks, rechecking each head and current target.
 Verify and record each squash merge. Hold unapproved changes and failed gates.
 PR-only approval excludes merge. Deployment needs separate authorization.

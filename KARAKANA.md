@@ -63,7 +63,10 @@ artifacts at completion. Presence checks are not substantive approval or proof
 of passing tests. Preserve request type, scope and external-action permissions.
 Subsequent implementation follows the global mergeable milestone policy in that
 document. Default to one active milestone per branch and PR. Reuse explicit group
-approval only for its named repositories, changes, targets and actions. Independent
+approval only for its named repositories, changes, targets and actions.
+For a named implementation group, approval covers branch publication, PR creation
+and squash merge after passing review and checks. Local-only or PR-only limits
+prevail. Keep deployment and any extra scope outside this delegation. Independent
 branches may proceed in parallel when approved. Review each PR, require passing
 checks on the current candidate and squash merge in order when authorized. Verify
 each merged revision. Keep deployment and acceptance separate.

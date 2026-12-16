@@ -23,10 +23,16 @@ group may span repositories only where the authorization covers each one.
    changes, repositories, targets and allowed actions. A change can be named
    before its PR number exists. Add PR links as they become available. Carry
    the record into the handoff and check for later revisions or withdrawal.
-2. Reuse explicit permission for publishing branches, opening PRs and squash
-   merging the covered work. Do not ask again for a covered step. Implementation
-   or assessment alone grants no GitHub write permission. A PR-only request
-   stops before merge. Hold only the affected action if authority is missing.
+2. Apply the owner's standing delivery instruction. User approval of a named
+   implementation group covers publishing its task branches, opening PRs and
+   squash merging after review and passing checks. Resolve the repositories
+   and targets from the approved brief and verified project context. A short
+   approval of that brief is sufficient. Do not ask for the same authority
+   again. Respect narrower instructions in the brief or the user's reply.
+   Local-only work stays local. PR-only approval stops before merge.
+   Planning, recommendations, assessments and standalone implementation
+   requests grant no GitHub authority by themselves. If scope or target is
+   unclear, hold only the affected action until it is resolved.
 3. For each PR inspect the diff against the intended base, resolve blocking
    findings, satisfy required reviews and run the applicable tests. Check CI
    and branch requirements. A missing optional CI run must be recorded as

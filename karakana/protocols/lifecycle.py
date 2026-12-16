@@ -42,8 +42,12 @@ approved group of independent changes. Integrate sequentially, including across 
 Carry each authorized PR through review, passing checks
 and squash merge. Record explicit group approval once with its source, named changes,
 repositories, targets and allowed actions. Reuse it without asking again for covered
-steps. Implementation alone does not authorize GitHub writes. PR-only approval stops
-before merge. New scope, revoked authority or an unclear target holds the affected action.
+steps. User approval of a named implementation group includes publishing its task
+branches, opening PRs and squash merging after review and passing checks for the
+identified repositories and targets. Respect narrower instructions. Local-only
+approval excludes GitHub writes. PR-only approval stops before merge. Planning,
+assessment and standalone implementation requests grant no GitHub authority
+by themselves. New scope, revoked authority or an unclear target holds the affected action.
 For each PR, inspect the diff, resolve blocking findings and satisfy required reviews.
 Verify passing checks on the current candidate and record any missing CI. Hold failures,
 pending required checks and unresolved review requests. Integrate in order. Recheck
