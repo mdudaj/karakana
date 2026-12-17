@@ -1,0 +1,70 @@
+"""Discover engineering rules without executing project scripts."""
+
+from dataclasses import asdict
+import json
+from pathlib import Path
+import subprocess
+
+import typer
+
+from .rules import select
+
+app = typer.Typer(help="Find Karakana engineering rules and focused tests.", no_args_is_help=True)
+
+
+def _git(*args):
+    result = subprocess.run(["git", "--no-replace-objects", "-c", "core.warnAmbiguousRefs=true", *args],
+                            capture_output=True, check=True, timeout=15)
+    # Git can resolve an ambiguous name successfully while warning on stderr.
+    if result.stderr:
+        raise subprocess.SubprocessError("Cannot narrow scope safely")
+    return result.stdout
+
+
+def _changes(base):
+    if not base.strip():
+        return None
+    try:
+        if _git("rev-parse", "--show-prefix").strip():
+            raise ValueError("Run --changed from the repository root.")
+        ref = _git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").decode().strip()
+        ancestor = _git("merge-base", ref, "HEAD").decode().strip()
+        # Disable rename detection to include both sides. Include staged paths
+        # even when another edit has restored the working file to its old bytes.
+        args = ("diff", "--name-only", "--no-renames", "--no-ext-diff", "-z")
+        results = (_git(*args, ancestor, "HEAD", "--"), _git(*args, "--cached", "--"),
+                   _git(*args, "--"), _git("ls-files", "--others", "--exclude-standard", "-z"))
+        return sorted({p.decode() for result in results for p in result.split(b"\0") if p})
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
+
+
+def selection(path, changed, base):
+    if (changed and path is not None) or (base is not None and not changed):
+        raise typer.BadParameter("Choose a path or --changed with an optional --base.")
+    if path is not None and (path.is_absolute() or ".." in path.parts):
+        raise typer.BadParameter("Use a path relative to the repository root.")
+    paths = _changes("main" if base is None else base) if changed else ([path.as_posix()] if path else [])
+    rules, scope = select(paths)
+    if paths is None:
+        scope = "git-unavailable"
+    return rules, scope
+
+
+@app.command()
+def explain(path: Path | None = typer.Argument(None, help="Repository-relative file."),
+            changed: bool = typer.Option(False, "--changed", help="Include committed and local changes."),
+            base: str | None = typer.Option(None, "--base", help="Compare against this branch or commit. Default main."),
+            as_json: bool = typer.Option(False, "--json")):
+    """Show applicable rules and focused tests. No checks are executed."""
+    rules, scope = selection(path, changed, base)
+    if as_json:
+        typer.echo(json.dumps(dict(scope=scope, rules=[asdict(r) for r in rules]), sort_keys=True))
+        return
+    typer.echo(f"Engineering guidance  {scope}  ·  {len(rules)} rules")
+    if scope in ("git-unavailable", "full-fallback"):
+        typer.echo("Could not narrow the change safely. Showing all pilot rules.")
+    for rule in rules:
+        typer.echo(f"\n{rule.id}  ·  {rule.owner}\n{rule.requirement}\n{rule.reason}")
+        typer.echo(f"Example  {rule.example}\nRepair   {rule.repair}")
+        typer.echo("Test     python -m pytest -q " + " ".join(rule.tests))

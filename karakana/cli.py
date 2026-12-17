@@ -19,6 +19,7 @@ from karakana.actions.store import ActionStore
 from karakana.agents.planner import compose_planning_prompt, write_planning_prompt
 from karakana.campaigns.commands import app as campaign_app
 from karakana.campaigns.delivery.commands import app as delivery_app
+from karakana.harness.commands import app as harness_app
 from karakana.codex.executor import CodexExecution
 from karakana.codex.handoff import CodexHandoffBuilder
 from karakana.codex.patch import PatchCapture
@@ -198,6 +199,7 @@ app.add_typer(trace_app, name="trace")
 app.add_typer(workspace_app, name="workspace")
 app.add_typer(campaign_app, name="campaign")
 app.add_typer(delivery_app, name="delivery")
+app.add_typer(harness_app, name="harness")
 
 
 @app.callback()
