@@ -1,7 +1,7 @@
 """Compose existing delivery gates. The host supplies the plan and the independent reviewer."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 import json
 import re
 import sqlite3
@@ -167,13 +167,19 @@ def _published(db, spec, now, *, required=False):
         return saved
 
 
+@contextmanager
 def _evidence(store, spec):
     """Integration also checks this guard inside a write transaction."""
     with closing(sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True, factory=_Connection)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
+        # A rollback-journal reader prevents a concurrent control commit
+        # through the final plan read. WAL readers do not provide this fence.
+        _require(db.execute("PRAGMA journal_mode").fetchone()[0] != "wal",
+                 "Use the delivery journal with its original rollback journal mode")
         db.checked, db.protected = {}, True
         _published(db, spec, int(time.time()))
+        yield
 
 
 def _complete(store, info, result, current):
@@ -193,9 +199,10 @@ def _complete(store, info, result, current):
             saved = _published(db, spec, now, required=True)
             until = min(until, spec["snapshot"]["valid_until"])
             if plan["mode"] == "pull-request":
+                report = evaluate(saved["plan"])
                 _require(saved["pr_confirmed"] and saved["poll"] == result.pop("poll")
-                         and evaluate(saved["plan"])["ready_to_finish"], "PR refresh superseded completion")
-                until = min(until, *(e["until"] for e in saved["plan"]["events"]))
+                         and report["ready_to_finish"], "PR refresh superseded completion")
+                until = min(until, *(row["until"] for row in report["proof"].values() if row["status"] == "pass"))
         if "notice" not in state:
             state["notice"] = notice
             db.execute("UPDATE outcomes SET state=?, stamp=? WHERE name=?", (packed(state), digest([name, state]), name))
@@ -284,8 +291,8 @@ def advance(root, plan, approval, current):
             return False
         until = plan["valid_until"]
         if spec is not None:
-            _evidence(store, spec)
-            until = min(until, spec["snapshot"]["valid_until"])
+            with _evidence(store, spec):
+                return current() and time.time() < min(until, spec["snapshot"]["valid_until"])
         return current() and time.time() < until
 
     _require(guard(), "Delivery expired or inputs changed")

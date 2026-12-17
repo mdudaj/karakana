@@ -185,5 +185,6 @@ EXPECTED = {
         "tests/test_delivery_run.py::test_final_withdrawal": 3,
         "tests/test_delivery_run.py::test_concurrent_refresh": 2,
         "tests/test_delivery_run.py::test_ci_expiry_during_dispatch": 1,
+        "tests/test_delivery_run.py::test_superseded_proof_does_not_expire_integration": 1,
     }),
 }

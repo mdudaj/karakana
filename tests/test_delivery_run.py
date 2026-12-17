@@ -1,5 +1,6 @@
 """Exercise the foreground host protocol and observed mode boundaries without network access."""
 
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import select
@@ -220,19 +221,34 @@ def test_withdrawal_during_final_read(candidate, monkeypatch, effect):
     original = orchestration._evidence
     path = Path("outcome")
 
+    @contextmanager
     def withdraw(store, spec):
-        original(store, spec)
-        with sqlite3.connect(store.path) as db:
-            if effect == "create":
-                pending = db.execute("SELECT 1 FROM attempts WHERE name='pr' AND phase='started'")
-            else:
-                pending = db.execute("SELECT 1 FROM history WHERE action='integration'")
-            if pending.fetchone():
-                path.unlink()
+        with original(store, spec):
+            with sqlite3.connect(store.path) as db:
+                if effect == "create":
+                    pending = db.execute("SELECT 1 FROM attempts WHERE name='pr' AND phase='started'")
+                else:
+                    pending = db.execute("SELECT 1 FROM history WHERE action='integration'")
+                if pending.fetchone():
+                    path.unlink()
+            yield
+
+    fenced = []
+
+    def read_plan():
+        if not path.exists():
+            # A grant change cannot commit between reading the evidence and
+            # admitting the write. Probe another connection without waiting.
+            with sqlite3.connect(Journal(Path.cwd()).path, timeout=0) as db:
+                with pytest.raises(sqlite3.OperationalError, match="locked"):
+                    db.execute("BEGIN EXCLUSIVE")
+            fenced.append(True)
+        return path.exists()
 
     monkeypatch.setattr(orchestration, "_evidence", withdraw)
     with pytest.raises(ValueError, match="launcher stopped"):
-        orchestration.advance(Path.cwd(), candidate, approval, path.exists)
+        orchestration.advance(Path.cwd(), candidate, approval, read_plan)
+    assert fenced
     assert not path.exists()
     assert (Path("writes").read_text().splitlines() if Path("writes").exists() else []) == (
         ["create"] if effect == "squash" else [])
@@ -359,3 +375,18 @@ def test_ci_expiry_during_dispatch(host):
     with pytest.raises(ValueError, match="evidence expired after intent"):
         host.apply(guard=advance_clock)
     assert not host.writes
+
+
+def test_superseded_proof_does_not_expire_integration(host, monkeypatch):
+    from karakana.campaigns.delivery.pull_request import specification
+    original = specification.prepare
+
+    def prepare(*args):
+        spec = original(*args)
+        events = spec["snapshot"]["events"]
+        events.insert(0, dict(events[0], seq=0, until=host.now - 1))
+        return spec
+
+    monkeypatch.setattr(specification, "prepare", prepare)
+    host.publish()
+    assert host.apply()["status"] == "partial" and host.writes == [17]

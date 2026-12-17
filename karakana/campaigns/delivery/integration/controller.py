@@ -148,7 +148,9 @@ def _dispatch(store, plan, index, guard, merged, report, tree):
             _require(state["independent"]["result"] == decision["result"]
                      and decision["request"] == digest([run, report["binding"], pr["number"], pr["author"]["login"]]),
                      "Independent review no longer matches")
-        until = min(plan["valid_until"], *(e["until"] for e in state["plan"]["events"]))
+        # Only the latest authoritative observation for each key can expire a gate.
+        until = min(plan["valid_until"], state["plan"]["valid_until"],
+                    *(row["until"] for row in current["proof"].values() if row["status"] == "pass"))
         _record(db, run, now, plan["group"], "intent", **intent)
     _require(guard(), "Integration input changed or launcher stopped after intent")
     _require(store.clock() < until, "Integration evidence expired after intent")

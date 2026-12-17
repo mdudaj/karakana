@@ -58,6 +58,10 @@ Replaying a qualified receipt within the grant needs no new observation window.
 The publisher and squash controller share the same branch lock through the
 last remote check and squash dispatch. Notice creation and replay verify the
 current stage grants in the same transaction as the completion record.
+Keep the default SQLite rollback journal mode. Its read lock prevents a
+control update from committing during the final plan and deadline checks.
+A write already admitted may finish after subsequent withdrawal. Only current
+passing observations determine the deadline for a squash.
 
 ### Publish a prepared roster branch
 
