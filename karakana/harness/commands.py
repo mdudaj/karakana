@@ -26,7 +26,7 @@ def _changes(base):
         return None
     try:
         if _git("rev-parse", "--show-prefix").strip():
-            raise ValueError("Run --changed from the repository root.")
+            raise typer.BadParameter("Run --changed from the repository root.")
         ref = _git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").decode().strip()
         ancestor = _git("merge-base", ref, "HEAD").decode().strip()
         # Disable rename detection to include both sides. Include staged paths
@@ -61,10 +61,38 @@ def explain(path: Path | None = typer.Argument(None, help="Repository-relative f
     if as_json:
         typer.echo(json.dumps(dict(scope=scope, rules=[asdict(r) for r in rules]), sort_keys=True))
         return
-    typer.echo(f"Engineering guidance  {scope}  ·  {len(rules)} rules")
+    typer.echo(f"Engineering guidance  {scope}  ·  {len(rules)} selected")
     if scope in ("git-unavailable", "full-fallback"):
         typer.echo("Could not narrow the change safely. Showing all pilot rules.")
     for rule in rules:
         typer.echo(f"\n{rule.id}  ·  {rule.owner}\n{rule.requirement}\n{rule.reason}")
         typer.echo(f"Example  {rule.example}\nRepair   {rule.repair}")
         typer.echo("Test     python -m pytest -q " + " ".join(rule.tests))
+
+
+@app.command()
+def check(path: Path | None = typer.Argument(None, help="Repository-relative file."),
+          changed: bool = typer.Option(False, "--changed", help="Include committed and local changes."),
+          base: str | None = typer.Option(None, "--base", help="Compare against this branch or commit. Default main."),
+          as_json: bool = typer.Option(False, "--json")):
+    """Check engineering rules in the current Karakana development checkout."""
+    from .checks import check as run_checks
+
+    rules, scope = selection(path, changed, base)
+    try:
+        result = run_checks(Path.cwd(), rules, scope)
+    except OSError as exc:
+        raise typer.BadParameter("Run from a complete Karakana development checkout.") from exc
+    if as_json:
+        typer.echo(json.dumps(result, sort_keys=True))
+    else:
+        typer.echo(f"Engineering checks  {result['status']}  ·  {result['passed']} cases passed")
+        for failure in result["failures"]:
+            typer.echo(f"{failure['id']}  {failure['location']}\n{failure['reason']}")
+            typer.echo(f"Repair   {failure['repair']}\nRerun    {failure['rerun']}")
+    if result["failures"]:
+        raise typer.Exit(1)
+
+
+if __name__ == "__main__":
+    app()

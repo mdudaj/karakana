@@ -17,6 +17,7 @@ class Rule:
     repair: str
     paths: tuple[str, ...]
     tests: tuple[str, ...]
+    minimum_cases: tuple[int, ...]
 
 
 CLOCK = Rule(
@@ -26,7 +27,8 @@ CLOCK = Rule(
     'Use plan["now"]. An eager default like plan.get("now", time.time()) reads the host clock.',
     "Read time and external state in the controller before constructing the snapshot.",
     tuple(DELIVERY + name for name in READINESS) + ("docs/examples/roster-readiness.json", "tests/test_delivery.py"),
-    ("tests/test_delivery.py::test_matrix",),
+    ("tests/test_delivery.py::test_matrix", "tests/test_harness_replay.py::test_snapshot_only"),
+    (60, 15),
 )
 AUTHORITY = Rule(
     "release-authority", "Release controller",
@@ -40,6 +42,7 @@ AUTHORITY = Rule(
         "probe_withdrawal_after_first_read_never_posts",
         "expiry_after_verified_drill_stops_before_observation",
     )),
+    (1, 1, 1),
 )
 DOWNLOAD = Rule(
     "release-downloads", "Roster verification",
@@ -48,7 +51,8 @@ DOWNLOAD = Rule(
     "Reject HTTP 500 even with a correct CSV. Reject an incorrect body even with HTTP 200.",
     "Verify status and fixture bytes before using either download.",
     (DELIVERY + "preview/runner.py", DELIVERY + "preview/roster.py", DELIVERY + "release/stage.py", RELEASE_TESTS),
-    (RELEASE_TESTS + "::test_correct_csv_body_with_error_status_never_qualifies",),
+    (RELEASE_TESTS + "::test_invalid_download_never_qualifies",),
+    (4,),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD)
 

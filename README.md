@@ -34,6 +34,8 @@ The current implementation covers the local Karakana harness through evaluation 
 ```bash
 karakana --help
 karakana version
+karakana harness explain --changed --base main
+karakana harness check
 karakana delivery preview
 karakana delivery preview --serve
 karakana delivery pr --help

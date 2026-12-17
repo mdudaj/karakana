@@ -33,3 +33,34 @@ karakana harness explain --changed --base main --json
 ```
 
 The default lists all pilot rules. A path selects matching rules. Git comparison includes changes since the merge base plus staged, unstaged and untracked paths. No changes lists all rules. A shared or unfamiliar path, missing Git history or an unusable base expands the result to all rules. Run the displayed tests alongside the regression suite. The existing matrix tests check decisions. H2 adds a specific guard for host dependencies.
+
+## H2 enforcement design
+
+H1 merged in [PR 74](https://github.com/mdudaj/karakana/pull/74) at b643137. Its independent review exposed an ambiguous Git base that could hide relevant rules. The selector now widens to every pilot rule. Both commands use that selector and require the repository root for Git comparison.
+
+Use an explicit list of allowed imports in the three decision modules and guard real fixture replays against common clock, file, provider and lock calls. Validate selected pytest outcomes, including skipped or missing cases. Failures name a rule, location, corrective action and rerun command without dumping fixture content. Check the inputs for changes while running. Use both a current check and a separate run of established base checks against candidate delivery code in CI. Run on every PR, including test, workflow and documentation changes. The first application at the H1 base introduces the check under independent review. Further changes must keep the prior expectations passing. Independent review of the actual diff remains mandatory, especially for changes to workflows and expectations. No local tool can enforce remote branch protection.
+
+## H2 operator guide
+
+Run from the root of a trusted development checkout with the dev dependencies installed. The check command runs local Python and pytest code. It is a regression check for reviewed code, with no sandbox or authorization to publish, merge or deploy.
+
+```bash
+karakana harness explain --changed --base main
+karakana harness check --changed --base main --json
+karakana harness check karakana/campaigns/delivery/readiness.py
+karakana harness check
+```
+
+Path and Git selection follow H1. The full pilot covers three rules. Exit 0 means the selected checks passed. Exit 1 indicates failed checks. Exit 2 indicates invalid usage or an incomplete checkout. Read the rule, location and repair, use the suggested command to investigate, then repeat the original check. Do not remove the rule, lower the expected case count or change fixtures to get a pass.
+
+| Rule | Evidence |
+| --- | --- |
+| readiness-determinism | Inspect imports and direct host access in the three decision modules. Run 60 independent decision scenarios and 15 guarded replays across modes and scopes. The replay guard intercepts common host calls including indirect use of time.time. |
+| release-authority | Exercise plan removal before a write, revocation between probes and expiry after a verified restore. |
+| release-downloads | Fail either roster download when HTTP status or content is wrong. |
+
+If a broken delivery import prevents the main CLI from starting, use `python -m karakana.harness.commands check --json` from the root. This loads the standalone checker before importing delivery code in the test process. The guarded replay observes built-in Python clock calls by identity so a pre-bound alias in a shared helper is also checked. The negative CSV tests require the invalid download to be the last request, preventing a later import error from masking a missing comparison.
+
+The JSON report carries the selected IDs, result, number of passed cases, input fingerprint and failures. The fingerprint covers Python sources and tests, Python examples, the roster fixture and page, and pyproject.toml. It detects changes between start and finish. A report is local evidence only. GitHub attaches the job to the PR revision. Check both base and head again before merge and obtain fresh independent review after changes.
+
+The skill evaluation workflow now runs on every pull request. It reconstructs an isolated tree with the candidate application and the base revision's harness, tests and examples. The initial H1 base has no check command, so this first PR runs the original readiness and release suites there. Subsequent PRs run the existing base check and the current check separately. Changes to workflows, checks and expectations still require review. These controls catch common defects. They cannot prove the absence of every dynamic Python effect or prevent a malicious change to the workflow itself.
