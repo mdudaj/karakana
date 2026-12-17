@@ -264,12 +264,15 @@ def test_probe_withdrawal_after_first_read_never_posts(host, plan, monkeypatch):
 
 
 @pytest.mark.parametrize("download", ["/corrected.csv", "/invalid.csv"])
-def test_correct_csv_body_with_error_status_never_qualifies(host, plan, monkeypatch, download):
+@pytest.mark.parametrize("fault", ["status", "body"])
+def test_invalid_download_never_qualifies(host, plan, monkeypatch, download, fault):
     original = runner.request
 
     def broken(port, endpoint, *args):
         status, body = original(port, endpoint, *args)
-        return (500 if endpoint == download else status), body
+        if endpoint != download:
+            return status, body
+        return (500, body) if fault == "status" else (status, b"wrong roster")
 
     monkeypatch.setattr(runner, "request", broken)
     result = run(host, plan)

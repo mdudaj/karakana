@@ -1,14 +1,7 @@
 name: Karakana Skill Evaluation
 
-on:
-  pull_request:
-    paths:
-      - "skills/**"
-      - "prompts/**"
-      - "evals/**"
-      - "karakana/**"
-      - "KARAKANA.md"
-      - "AGENTS.md"
+# Include test-only, rule-only and workflow-only changes.
+on: pull_request
 
 jobs:
   skill-eval:
@@ -19,11 +12,32 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Install Karakana
         run: python -m pip install -e .[dev]
+      - name: Verify established engineering rules against the candidate
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          git archive HEAD karakana | tar -x -C "$work"
+          mv "$work/karakana/harness" "$work/candidate-rules"
+          git archive "$BASE" karakana/harness tests docs/examples pyproject.toml | tar -x -C "$work"
+          cd "$work"
+          if [[ "$BASE" == "b643137ecbab091e41949fd5f5a4a1e97645ddfc" ]]; then
+            # Bootstrap H2 using H1's pre-existing behavioral expectations.
+            python -m pytest -q tests/test_delivery.py tests/test_delivery_release.py
+          else
+            python -m karakana.harness.commands check --json
+          fi
+      - name: Verify current engineering rules
+        run: python -m karakana harness check --json
       - name: Validate skills
         run: karakana skill validate-all
       - name: Run Karakana evals

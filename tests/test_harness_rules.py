@@ -29,6 +29,7 @@ def test_index_and_architecture_are_navigable():
     assert "readiness.evaluate" in (ROOT / "ARCHITECTURE.md").read_text()
     for rule in RULES:
         assert all(vars(rule).values())
+        assert len(rule.tests) == len(rule.minimum_cases) and min(rule.minimum_cases) > 0
         assert all((ROOT / name).is_file() for name in rule.paths)
         for selector in rule.tests:
             path, symbol = selector.split("::")
@@ -102,3 +103,14 @@ def test_ambiguous_or_empty_base_never_narrows_rules(tmp_path, monkeypatch):
     assert explain("--changed")[0] == "git-unavailable"
     assert explain("--changed", "--base", "main")[0] == "git-unavailable"
     assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id]
+
+
+@pytest.mark.parametrize("command", ["explain", "check"])
+def test_changed_from_subdirectory_returns_usage_error(tmp_path, monkeypatch, command):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-b", "main")
+    subdir = tmp_path / "child"
+    subdir.mkdir()
+    monkeypatch.chdir(subdir)
+    result = CliRunner().invoke(app, ["harness", command, "--changed"])
+    assert result.exit_code == 2 and "repository root" in result.output

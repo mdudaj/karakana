@@ -6,7 +6,9 @@ This repository uses Karakana.
 
 Start with [the architecture map](ARCHITECTURE.md) for module boundaries.
 Before changing delivery code run `karakana harness explain PATH` from the
-repository root to find relevant rules, examples and focused checks.
+repository root to find relevant rules, examples and focused checks. Run
+`karakana harness check --changed --base main` after editing in a trusted
+development checkout. Keep the full regression suite and independent review.
 
 - CLI entrypoint: `karakana/cli.py`
 - Durable memory loader: `karakana/memory/ubongo.py`
