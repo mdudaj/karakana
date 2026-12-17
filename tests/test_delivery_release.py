@@ -169,7 +169,7 @@ def test_withdrawal_always_fences_completion(host, plan, monkeypatch, when):
             host.now = plan["valid_until"]
             check()
         allowed = False
-        return dict(status="qualified")
+        return dict(status="qualified", recovery="verified")
 
     monkeypatch.setattr(stage, "qualify", qualify)
     receipt = run(host, plan, guard=lambda: allowed)
@@ -217,6 +217,15 @@ def test_cli_deleted_plan_during_trial_stops_before_second_launch(host, plan, mo
     path.write_text(json.dumps(plan))
     original = runner.inspect_database
     visits = []
+    requests_after_withdrawal = []
+    request = runner.request
+
+    def watch(port, endpoint, *args):
+        if not path.exists():
+            requests_after_withdrawal.append(endpoint)
+        return request(port, endpoint, *args)
+
+    monkeypatch.setattr(runner, "request", watch)
 
     def withdraw(root, expected):
         if not visits:
@@ -228,3 +237,51 @@ def test_cli_deleted_plan_during_trial_stops_before_second_launch(host, plan, mo
     result = CliRunner().invoke(app, ["release", str(path), "--apply", inspect(host, plan), "--json"])
     assert result.exit_code == 3 and json.loads(result.stdout)["stage"] == "authority"
     assert {p.name for p in visits} == {"baseline"}
+    assert not requests_after_withdrawal
+
+
+def test_probe_withdrawal_after_first_read_never_posts(host, plan, monkeypatch):
+    allowed = True
+    requests = []
+    request = runner.request
+    probe = stage._probe
+
+    def withdraw(port, endpoint, *args):
+        nonlocal allowed
+        requests.append(endpoint)
+        allowed = False
+        return request(port, endpoint, *args)
+
+    def watch(*args):
+        with monkeypatch.context() as patch:
+            patch.setattr(runner, "request", withdraw)
+            return probe(*args)
+
+    monkeypatch.setattr(stage, "_probe", watch)
+    result = run(host, plan, guard=lambda: allowed)
+    assert result["stage"] == "authority"
+    assert requests == ["/roster"]
+
+
+@pytest.mark.parametrize("download", ["/corrected.csv", "/invalid.csv"])
+def test_correct_csv_body_with_error_status_never_qualifies(host, plan, monkeypatch, download):
+    original = runner.request
+
+    def broken(port, endpoint, *args):
+        status, body = original(port, endpoint, *args)
+        return (500 if endpoint == download else status), body
+
+    monkeypatch.setattr(runner, "request", broken)
+    result = run(host, plan)
+    assert result["status"] == "stopped" and result["stage"] == "baseline"
+
+
+def test_expiry_before_receipt_preserves_actual_recovery(host, plan, monkeypatch):
+    def recovered(*args):
+        host.now = plan["valid_until"]
+        return dict(status="stopped", stage="observation", recovery="restored")
+
+    monkeypatch.setattr(stage, "qualify", recovered)
+    result = run(host, plan)
+    assert result["stage"] == "observation" and result["recovery"] == "restored"
+    assert result["authority"] == "withdrawn-or-expired"

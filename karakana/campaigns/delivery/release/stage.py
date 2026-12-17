@@ -26,14 +26,16 @@ def _intact(root, files):
                    "Staged assets changed")
 
 
-def _probe(root, ports, files):
+def _probe(root, ports, files, check):
     _intact(root, files)
     expected = dict(people=[list(row) for row in runner.PEOPLE], count=11, audit=[["coordinator", 11]])
     for role in ("coordinator", "reviewer", "viewer"):
+        check()
         status, body = runner.request(ports[role], "/roster")
         view = dict(count=11) if role == "viewer" else expected
         runner.require(status == 200 and json.loads(body) == view, "Unexpected roster response")
     for role in ("reviewer", "viewer"):
+        check()
         status, _ = runner.request(ports[role], "/imports", files["corrected.csv"])
         runner.require(status == 403, "Unexpected write access")
     runner.inspect_database(root, runner.PEOPLE)
@@ -48,7 +50,7 @@ def _restore(work, source, files, check):
         _intact(root, files)
         check()
         with runner.server(root) as ports:
-            _probe(root, ports, files)
+            _probe(root, ports, files, check)
             check()
 
 
@@ -60,7 +62,7 @@ def _observe(root, files, window, check):
         samples = 0
         while True:
             check()
-            _probe(root, ports, files)
+            _probe(root, ports, files, check)
             check()
             now = time.monotonic()
             runner.require(now - previous <= 2, "Missed the health probe deadline")

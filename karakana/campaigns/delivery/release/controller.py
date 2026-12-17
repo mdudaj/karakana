@@ -121,7 +121,9 @@ def release(root, plan, *, apply=None, guard=lambda: True, clock=time.time):
             outcome = dict(status="stopped", stage="authority", recovery="withheld")
         with store.transaction() as (db, now):
             if not guard() or clock() >= plan["valid_until"]:
-                outcome = dict(status="stopped", stage="authority", recovery="withheld")
+                if outcome["status"] == "qualified":
+                    outcome = dict(status="stopped", stage="authority", recovery=outcome["recovery"])
+                outcome["authority"] = "withdrawn-or-expired"
             result = dict(**outcome, operation=plan["run"], environment=plan["environment"],
                           candidate=plan["candidate"], rollback=plan["rollback"], builds=info["builds"],
                           approval=approval, finished=now)
