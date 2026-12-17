@@ -199,6 +199,8 @@ def evaluate(plan):
         elif conflict:
             action, wake = "hold", [conflict]
     checkpoints = sorted({"monitor", "recovery", "cloud"} - set(plan["ready"]))
+    if not any(t["location"] == "cloud" for t in plan["tasks"]) and "cloud" in checkpoints:
+        checkpoints.remove("cloud")
     if any(t["location"] == "local" and t["id"] not in result["completed"] for t in plan["tasks"]):
         checkpoints.append("attended")
     if "merge" in proof and plan["review"] == "human" and proof["review"]["status"] != "pass":

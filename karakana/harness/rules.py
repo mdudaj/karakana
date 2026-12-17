@@ -90,7 +90,26 @@ VISIBILITY = Rule(
     )),
     (1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1),
 )
-RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY)
+CAPABILITY_TESTS = "tests/test_capability_preview.py"
+CAPABILITY = Rule(
+    "capability-preview", "Local Preview controller",
+    "Bind each local capability to its product, verifier and independent acceptance checks.",
+    "A successful roster run cannot prove that the offline handoff detects an extra file.",
+    "Reject an unlisted file even when every listed checksum matches.",
+    "Run delivery preview for the affected capability. Check the staged bytes and the independent observer.",
+    tuple(DELIVERY + "preview/" + name for name in (
+        "catalog.py", "commands.py", "controller.py", "runner.py", "roster.py", "page.html", "offline.py", "seal.py",
+    )) + (DELIVERY + "readiness.py", DELIVERY + "recovery.py", DELIVERY + "proposals.py",
+          CAPABILITY_TESTS, "tests/handoff_contract.py"),
+    tuple(CAPABILITY_TESTS + "::test_" + name for name in (
+        "frozen_transfer_contract", "reviewed_preview", "one_write_per_interrupted_trial",
+        "missing_extra_file_check_blocks_completion", "stale_preview_is_held", "unknown_repair_is_held",
+        "local_executor_and_receipt_ownership", "unsupported_capability_options_never_start",
+        "wrong_observation_type_is_rejected", "dash_is_gnu_stdin_only_at_root", "withdrawal_before_repair_stops_trial",
+    )),
+    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1),
+)
+RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
 
 
 def select(paths):
