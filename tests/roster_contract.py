@@ -2,7 +2,7 @@
 
 from contextlib import closing
 import hashlib
-from http.client import HTTPConnection
+from http.client import HTTPConnection, IncompleteRead
 import json
 import sqlite3
 
@@ -36,6 +36,12 @@ class Mismatch(AssertionError):
     """The service ran, but a named acceptance observation was wrong."""
 
 
+class MalformedResponse(Mismatch):
+    def __init__(self, status):
+        super().__init__("malformed response")
+        self.status = status
+
+
 def expect(observed, expected, label):
     if observed != expected:
         raise Mismatch(label)
@@ -48,8 +54,11 @@ def fetch(port, path, data=None):
         else:
             client.request("POST", path, data, {"Content-Type": "text/csv", "Idempotency-Key": KEY})
         response = client.getresponse()
-        body = response.read()
-        return response.status, body if path == "/" else json.loads(body)
+        try:
+            body = response.read()
+            return response.status, body if path == "/" else json.loads(body)
+        except (ValueError, RecursionError, IncompleteRead):
+            raise MalformedResponse(response.status) from None
 
 
 def database(root):
@@ -59,7 +68,7 @@ def database(root):
         expect(db.execute("SELECT request,checksum,total,actor FROM imports").fetchall(), AUDIT, "audit history")
 
 
-def observe(root, ports, *, upgraded):
+def observe(root, ports, *, upgraded, fetch=fetch, database=database):
     database(root)
     for role in ("coordinator", "reviewer", "viewer"):
         status, page = fetch(ports[role], "/")

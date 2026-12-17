@@ -52,12 +52,12 @@ def stage(root, files=None):
 
 
 @contextmanager
-def server(root, *, interrupt=False):
+def server(root, *, interrupt=False, start_new_session=True):
     args = [sys.executable, "-I", "-B", "roster.py"]
     if interrupt:
         args.append("--interrupt")
-    with subprocess.Popen(args, cwd=root, env={}, start_new_session=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL) as process:
+    with subprocess.Popen(args, cwd=root, env={}, start_new_session=start_new_session,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
         try:
             with selectors.DefaultSelector() as selector:
                 selector.register(process.stdout, selectors.EVENT_READ)
