@@ -59,7 +59,7 @@ def database(root):
         expect(db.execute("SELECT request,checksum,total,actor FROM imports").fetchall(), AUDIT, "audit history")
 
 
-def observe(root, ports, *, upgraded):
+def observe(root, ports, *, upgraded, fetch=fetch, database=database):
     database(root)
     for role in ("coordinator", "reviewer", "viewer"):
         status, page = fetch(ports[role], "/")

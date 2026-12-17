@@ -60,7 +60,7 @@ UPGRADE = Rule(
     "Preserve the original records, audit and role boundaries across upgrade, recovery and retry.",
     "A matching row count alone can hide corrupted data, leaked team details or a duplicate import.",
     "Upgrade a populated V1 database. Only coordinator and reviewer see the V2 team totals.",
-    "Compare the failed observation to the independent fixture. Restore V1 before retrying the clean build.",
+    "Run karakana harness diagnose. Compare the failure to the independent fixture before retrying.",
     tuple(DELIVERY + "preview/" + name for name in (
         "commands.py", "runner.py", "roster.py", "page.html", "roster_v2.py", "teams.py",
     )) + (UPGRADE_TESTS, "tests/roster_contract.py", "tests/roster_preview_browser.cjs"),
@@ -70,7 +70,24 @@ UPGRADE = Rule(
     )),
     (1, 4, 1, 1),
 )
-RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE)
+DIAGNOSTIC_TESTS = "tests/test_harness_diagnostics.py"
+VISIBILITY = Rule(
+    "roster-diagnostics", "Local runtime visibility",
+    "Diagnose failures by run ID using only bounded, predefined observations.",
+    "Response bodies, raw exceptions and shared run pointers can expose another run's data.",
+    "Identify the first failed stage and role. Reproduce unchanged inputs before verifying a repair.",
+    "Inspect event validation and run isolation. Keep acceptance fixtures fixed during verification.",
+    tuple("karakana/harness/diagnostics/" + name for name in (
+        "__init__.py", "commands.py", "controller.py", "events.py", "store.py",
+    )) + (DIAGNOSTIC_TESTS, "tests/roster_runtime.py", "tests/roster_contract.py", UPGRADE_TESTS),
+    tuple(DIAGNOSTIC_TESTS + "::test_" + name for name in (
+        "diagnose_reproduce_and_control", "locate_and_recheck_real_change",
+        "concurrent_faults_do_not_mix", "no_raw_payloads_or_exception_text",
+        "retention_and_id_binding", "unsafe_storage", "incomplete_observations_never_pass",
+    )),
+    (1, 1, 1, 1, 1, 1, 3),
+)
+RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY)
 
 
 def select(paths):

@@ -36,6 +36,7 @@ karakana --help
 karakana version
 karakana harness explain --changed --base main
 karakana harness check
+karakana harness diagnose
 karakana delivery preview
 karakana delivery preview --serve
 karakana delivery preview --serve --team-summary
@@ -102,6 +103,7 @@ See:
 - [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
 - [Run a disposable roster Preview](docs/delivery/2026-12-17-m3-preview.md)
 - [Integrate approved PRs in order](docs/delivery/2026-12-17-m5-integration.md#operator-guide)
+- [Diagnose, reproduce and recheck a roster failure](docs/delivery/2026-12-17-h4-runtime-visibility.md#operator-guide)
 - [Verify a roster upgrade and restore](docs/delivery/2026-12-17-h3-behavior.md#operator-guide)
 - [Qualify a disposable release and rehearse recovery](docs/delivery/2026-12-17-m6-release.md#operator-guide)
 - [Delegate independent review and handle blockers](docs/delivery/2026-12-17-independent-review.md#host-procedure)

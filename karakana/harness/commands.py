@@ -7,9 +7,12 @@ import subprocess
 
 import typer
 
+from .diagnostics.commands import diagnose, trace
 from .rules import select
 
-app = typer.Typer(help="Find Karakana engineering rules and focused tests.", no_args_is_help=True)
+app = typer.Typer(help="Inspect engineering rules, run checks and diagnose a roster upgrade.", no_args_is_help=True)
+app.command("diagnose")(diagnose)
+app.command("trace")(trace)
 
 
 def _git(*args):

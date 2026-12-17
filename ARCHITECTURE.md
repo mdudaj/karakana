@@ -22,7 +22,7 @@ Karakana turns a project request into an evidence-backed delivery decision. A pr
 
 ## Find a rule before editing
 
-Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all four rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all five rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
 
 
 ## Verify a version change
@@ -34,3 +34,12 @@ independent database and HTTP observations. tests/test_harness_upgrade.py
 applies one deliberate defect at a time, verifies the exact failure, starts V1
 from a closed snapshot and retries V2 using the recovered data. These are
 disposable tests. They cannot authorize a live rollout.
+
+## Diagnose a roster failure
+
+Use `karakana harness diagnose` and `karakana harness trace RUN_ID` from the
+development checkout. The independent tests/roster_runtime.py observer runs a
+fresh disposable service. harness/diagnostics validates the bounded event log
+and isolates each run from task traces and release authority. See the
+[diagnostic guide](docs/delivery/2026-12-17-h4-runtime-visibility.md#operator-guide)
+for reproduction and verification.
