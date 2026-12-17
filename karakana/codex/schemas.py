@@ -68,6 +68,10 @@ class PatchArtifact:
     project: str | None = None
     skillpack: str | None = None
     repository_path: str | None = None
+    base_commit: str | None = None
+    diff_sha256: str | None = None
+    diff_paths: list[str] = field(default_factory=list)
+    staged_sha256: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return redact_value(asdict(self))
@@ -104,6 +108,9 @@ class PatchReview:
     project: str | None = None
     skillpack: str | None = None
     repository_path: str | None = None
+    base_commit: str | None = None
+    diff_sha256: str | None = None
+    manifest_sha256: str | None = None
 
     def __post_init__(self) -> None:
         if self.status not in REVIEW_STATUSES:
@@ -128,4 +135,7 @@ class PatchReview:
             project=data.get("project"),
             skillpack=data.get("skillpack"),
             repository_path=data.get("repository_path"),
+            base_commit=data.get("base_commit"),
+            diff_sha256=data.get("diff_sha256"),
+            manifest_sha256=data.get("manifest_sha256"),
         )

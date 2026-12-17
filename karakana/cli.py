@@ -1350,13 +1350,21 @@ def codex_handoff(
     )
     for path in paths:
         trace.artifacts.append(TraceArtifact(path=str(path), kind="codex_handoff_task", description="Codex handoff task"))
-    _success_trace(trace_store, trace)
+    failed = execute and (not paths or len(execution_paths) != len(paths))
+    if failed:
+        reason = "; ".join(trace.warnings) or "No eligible Codex tasks."
+        _fail_trace(trace_store, trace, RuntimeError(reason))
+        typer.echo(f"Codex execution incomplete: {reason}", err=True)
+    else:
+        _success_trace(trace_store, trace)
     for path in paths:
         typer.echo(f"Codex handoff task written to: {path}")
     if not execute:
         typer.echo("Codex execution was not run.")
     if json_output:
         typer.echo(json.dumps({"codex_task_paths": [str(path) for path in paths], "execution_paths": execution_paths}, indent=2, sort_keys=True))
+    if failed:
+        raise typer.Exit(code=1)
 
 
 @codex_app.command("execute")
@@ -1379,7 +1387,7 @@ def codex_execute(codex_task_path: Path, execute: bool = typer.Option(False, "--
 
 @codex_app.command("capture-diff")
 def codex_capture_diff(
-    source_task: str | None = typer.Option(None, "--source-task", help="Source Codex task ID."),
+    source_task: str | None = typer.Option(None, "--source-task", help="Source task ID. For strict gates, use the exact project protocol trace ID."),
     project: str | None = typer.Option(None, "--project", help="Project identity for artifact scoping."),
     skillpack: str | None = typer.Option(None, "--skillpack", help="Skillpack identity for artifact scoping."),
     include_staged: bool = typer.Option(False, "--include-staged", help="Capture staged diff too."),
@@ -1612,7 +1620,11 @@ def patch_gate(
     try:
         skillpack_context = _resolve_optional_skillpack(repo_root, skillpack)
         result, gate_path = run_patch_gate(repo_root, patch_run, skillpack_context=skillpack_context)
-        protocol_result, protocol_path = _check_patch_protocol_trace(repo_root, patch_run)
+        try:
+            protocol_result, protocol_path = _check_patch_protocol_trace(repo_root, patch_run, strict=require_protocol_pass)
+        except (FileNotFoundError, ValueError) as exc:
+            protocol_result, protocol_path = None, None
+            result.warnings.append(str(exc))
     except Exception as exc:
         _fail_trace(trace_store, trace, exc)
         typer.echo(str(exc))
@@ -1624,10 +1636,16 @@ def patch_gate(
         if protocol_result.missing_artifacts:
             result.warnings.append("Protocol artifacts missing: " + ", ".join(protocol_result.missing_artifacts))
             result.required_actions.extend(protocol_result.recommended_next_actions)
-            if require_protocol_pass:
-                result.status = "blocked"
-                result.blocked = True
-                result.checks_failed.append("protocol_artifacts_present")
+    if require_protocol_pass and (protocol_result is None or not protocol_result.ok):
+        result.status = "blocked"
+        result.blocked = True
+        if protocol_result is None:
+            result.metadata["protocol_check_status"] = "unavailable"
+            result.warnings.append("Strict checks require a linked eligible protocol trace for this project.")
+            result.checks_failed.append("protocol_trace_present")
+        else:
+            result.checks_failed.append("protocol_artifacts_present")
+    if protocol_result or result.warnings:
         gate_path.write_text(json.dumps(result.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
         (gate_path.parent / "gate.md").write_text(render_gate_markdown(result), encoding="utf-8")
     trace.outputs.update({"patch_run_id": patch_run, "gate_run_id": gate_path.parent.name, "risk_level": result.risk_level, "blocked": result.blocked, "gate_path": str(gate_path), "skillpack": skillpack_context.skillpack.name if skillpack_context else None})
@@ -1639,14 +1657,17 @@ def patch_gate(
     if protocol_path:
         trace.artifacts.append(TraceArtifact(path=str(protocol_path), kind="protocol_check", description="Protocol artifact check JSON"))
         trace.artifacts.append(TraceArtifact(path=str(protocol_path.parent / "check.md"), kind="protocol_check_markdown", description="Protocol artifact check markdown"))
-    _success_trace(trace_store, trace)
+    if require_protocol_pass and result.blocked:
+        _fail_trace(trace_store, trace, ValueError("Strict patch gate blocked."))
+    else:
+        _success_trace(trace_store, trace)
     typer.echo(f"Patch gate written to: {gate_path.parent}")
     typer.echo(f"Status: {result.status}")
     typer.echo(f"Risk level: {result.risk_level}")
     typer.echo(f"Blocked: {result.blocked}")
     if json_output:
         typer.echo(json.dumps(result.to_dict(), indent=2, sort_keys=True))
-    if require_protocol_pass and protocol_result and not protocol_result.ok:
+    if require_protocol_pass and result.blocked:
         raise typer.Exit(code=1)
 
 
@@ -1679,7 +1700,10 @@ def patch_branch(
     trace.outputs.update({"patch_run_id": patch_run, "current_branch": plan.current_branch, "target_branch": plan.proposed_branch, "branch_create_requested": create, "can_create": plan.can_create, "branch_path": str(branch_json)})
     trace.warnings.extend(plan.warnings)
     trace.artifacts.append(TraceArtifact(path=str(branch_json), kind="patch_branch_plan", description="Patch branch JSON"))
-    _success_trace(trace_store, trace)
+    if create and not plan.can_create:
+        _fail_trace(trace_store, trace, ValueError("Branch creation failed."))
+    else:
+        _success_trace(trace_store, trace)
     typer.echo(f"Branch plan written to: {branch_dir}")
     typer.echo(f"Proposed branch: {plan.proposed_branch}")
     typer.echo("Branch created." if create and plan.can_create else "Branch was not created.")
@@ -1688,6 +1712,8 @@ def patch_branch(
             typer.echo(f"WARNING: {warning}")
     if json_output:
         typer.echo(json.dumps(plan.to_dict(), indent=2, sort_keys=True))
+    if create and not plan.can_create:
+        raise typer.Exit(code=1)
 
 
 @patch_app.command("apply")
@@ -1718,12 +1744,17 @@ def patch_apply(
     trace.warnings.extend(result.warnings)
     trace.errors.extend(result.errors)
     trace.artifacts.append(TraceArtifact(path=str(result_json), kind="patch_apply_result", description="Patch apply result"))
-    _success_trace(trace_store, trace)
+    if write and not result.applied:
+        _fail_trace(trace_store, trace, ValueError("Patch apply failed."))
+    else:
+        _success_trace(trace_store, trace)
     typer.echo(f"Patch apply result written to: {result_dir}")
     typer.echo(f"Status: {result.status}")
     typer.echo(f"Applied: {result.applied}")
     if json_output:
         typer.echo(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+    if write and not result.applied:
+        raise typer.Exit(code=1)
 
 
 @patch_app.command("attach-test")
@@ -1809,14 +1840,21 @@ def patch_commit(
     trace.warnings.extend(result.warnings)
     trace.errors.extend(result.errors)
     trace.artifacts.append(TraceArtifact(path=str(result_json), kind="patch_commit_result", description="Patch commit result"))
-    _success_trace(trace_store, trace)
+    if write and not result.committed:
+        _fail_trace(trace_store, trace, ValueError("Patch commit failed."))
+    else:
+        _success_trace(trace_store, trace)
     typer.echo(f"Patch commit result written to: {result_dir}")
     typer.echo(f"Status: {result.status}")
     typer.echo(f"Committed: {result.committed}")
+    for warning in result.warnings:
+        typer.echo(f"WARNING: {warning}")
     if result.commit_sha:
         typer.echo(f"Commit SHA: {result.commit_sha}")
     if json_output:
         typer.echo(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+    if write and not result.committed:
+        raise typer.Exit(code=1)
 
 
 def _render_branch_plan(data: dict, create: bool) -> str:
@@ -4116,19 +4154,12 @@ def _eligible_handoff_trace(trace) -> bool:
                 and not trace.command.startswith("handoff "))
 
 
-def _check_patch_protocol_trace(repo_root: Path, patch_run: str):
+def _check_patch_protocol_trace(repo_root: Path, patch_run: str, *, strict: bool = False):
     trace_id = _patch_source_trace_id(repo_root, patch_run)
-    if trace_id:
-        try:
-            trace = TraceStore(repo_root).load(trace_id)
-            if trace.required_artifacts:
-                return run_protocol_check(repo_root, trace.run_id)
-        except FileNotFoundError:
-            pass
     project = _patch_project(repo_root, patch_run)
-    if project:
-        return _check_latest_project_protocol_trace(repo_root, project)
-    return None, None
+    if not project or (strict and not trace_id):
+        return None, None
+    return _check_latest_project_protocol_trace(repo_root, project, trace_id)
 
 
 def _patch_source_trace_id(repo_root: Path, patch_run: str) -> str | None:

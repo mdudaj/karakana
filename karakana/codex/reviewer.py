@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 import re
 import secrets
@@ -37,7 +38,8 @@ class PatchReviewer:
         self.repo_root = repo_root
 
     def review_diff(self, diff_path: Path, output_dir: Path | None = None, skillpack_context=None, project: str | None = None) -> Path:
-        diff = diff_path.read_text(encoding="utf-8")
+        raw = diff_path.read_bytes()
+        diff = raw.decode("utf-8")
         patch_run_id = _patch_run_id_from_path(diff_path)
         patch_metadata = _patch_metadata(diff_path)
         review = review_patch_text(
@@ -48,6 +50,11 @@ class PatchReviewer:
             skillpack=skillpack_context.skillpack.name if skillpack_context else patch_metadata.get("skillpack"),
             repository_path=patch_metadata.get("repository_path"),
         )
+        manifest = diff_path.with_name("patch.json")
+        if manifest.is_file():
+            review.manifest_sha256 = sha256(manifest.read_bytes()).hexdigest()
+        review.diff_sha256 = sha256(raw).hexdigest()
+        review.base_commit = patch_metadata.get("base_commit")
         root = _review_dir(self.repo_root, output_dir)
         root.mkdir(parents=True, exist_ok=True)
         (root / "evidence").mkdir(exist_ok=True)
@@ -59,7 +66,7 @@ class PatchReviewer:
 def review_patch_text(diff: str, patch_run_id: str | None = None, skillpack_context=None, project: str | None = None, skillpack: str | None = None, repository_path: str | None = None) -> PatchReview:
     findings: list[PatchReviewFinding] = []
     files = changed_files_from_diff(diff)
-    lowered = diff.lower()
+    lowered = risk_text(diff)
     lowered_added_lines = "\n".join(_added_lines(diff)).lower()
     env_files = [path for path in files if Path(path).name == ".env" or Path(path).name.startswith(".env.")]
     if env_files:
@@ -151,6 +158,11 @@ Blocking findings prevent automatic publishing or handoff.
 
 True
 """
+
+
+def risk_text(diff: str) -> str:
+    """Git object IDs are transport metadata, not OpenSearch changes."""
+    return "\n".join(line for line in diff.lower().splitlines() if not line.startswith("index "))
 
 
 def changed_files_from_diff(diff: str) -> list[str]:

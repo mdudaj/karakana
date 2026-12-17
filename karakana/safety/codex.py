@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import re
 
@@ -39,18 +40,34 @@ def validate_codex_execution_request(
     task_file: Path,
     output_dir: Path,
     repo_root: Path,
+    *, text: str | None = None, metadata: dict | None = None,
 ) -> list[str]:
     warnings: list[str] = []
     if not explicit_execution:
         warnings.append("Codex execution requires explicit --execute.")
     if current_branch in {"main", "master"}:
         warnings.append("Codex execution is refused on main/master.")
-    if not task_file.exists():
+    if not task_file.is_file():
         warnings.append(f"Task file does not exist: {task_file}")
     else:
-        text = task_file.read_text(encoding="utf-8")
+        if text is None:
+            text = task_file.read_text(encoding="utf-8")
+        if metadata is None:
+            path = task_file.with_name("codex-task.json")
+            metadata = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         if detect_secret_like_content(text):
             warnings.append("Task file appears to contain secret-like content.")
+        if "task_id" in metadata:
+            from karakana.codex.handoff import render_codex_handoff_task
+            from karakana.codex.schemas import CodexHandoffTask
+
+            task = CodexHandoffTask.from_dict(metadata)
+            if render_codex_handoff_task(task) != text:
+                warnings.append("Generated task differs from its metadata. Regenerate the handoff.")
+            # Only the fixed template and the exact built-in prohibition are trusted.
+            fields = task.to_dict()
+            fields["safety_rules"] = [rule for rule in task.safety_rules if rule != "Do not deploy."]
+            text = json.dumps(fields, ensure_ascii=False)
         if any(pattern in text.lower() for pattern in DEPLOY_PATTERNS):
             warnings.append("Task file appears to request deployment.")
     if not _under_karakana(output_dir, repo_root):

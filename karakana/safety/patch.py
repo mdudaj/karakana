@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from karakana.codex.reviewer import BLOCKING_PATTERNS, HIGH_RISK_PATTERNS, changed_files_from_diff
+from karakana.codex.reviewer import BLOCKING_PATTERNS, HIGH_RISK_PATTERNS, changed_files_from_diff, risk_text
 
 MAIN_BRANCHES = {"main", "master"}
 
@@ -24,7 +24,7 @@ def detect_patch_blocking_signals(diff: str, files_changed: list[str] | None = N
 
 
 def detect_patch_high_risk_signals(diff: str, files_changed: list[str] | None = None) -> list[str]:
-    lowered = diff.lower()
+    lowered = risk_text(diff)
     files = files_changed or changed_files_from_diff(diff)
     joined_files = "\n".join(files).lower()
     signals: list[str] = []

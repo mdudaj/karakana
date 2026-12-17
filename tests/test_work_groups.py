@@ -340,3 +340,21 @@ def test_concurrent_retries_and_conflicts(tmp_path):
         assert results.count(None) == 2
     history = store.list("demo", attention=True)[0]["attention_history"]
     assert len(history) == 1 and history[0]["closed_at"] == recorded[0]["completed_at"]
+
+
+def test_portable_project_resolution_supersedes_older_skillpack(tmp_path):
+    import shutil
+
+    write_project_context(tmp_path, "demo")
+    write_project_context(tmp_path, "demo", "alternate")
+    groups = WorkGroupStore(tmp_path)
+    groups.issue([group()])
+    groups.open_attention("demo", "page-design", "decision", **ATTENTION)
+    store = HandoffStore(tmp_path)
+    store.save(create_handoff(tmp_path, "demo"))
+    groups.resolve_attention("demo", "page-design", "decision")
+    store.save(create_handoff(tmp_path, "demo", "alternate"))
+    portable = HandoffStore(tmp_path / "portable")
+    shutil.copytree(store.root, portable.root)
+    for pack in (None, "demo", "alternate"):
+        assert portable.latest("demo", pack).completion_notices == []
