@@ -42,6 +42,15 @@ def pr(spec: Path, publish: str | None = typer.Option(None, "--publish", help="O
                 typer.echo(f"  {name}  {state}")
         else:
             typer.echo(result["reason"])
+        request = result.get("independent")
+        if request:
+            typer.echo(f"Independent review  {request['action']}  {request['request']}")
+            if request["action"] == "delegate":
+                typer.echo(f"Assign a separate reviewer agent to run delivery review claim {result['run']} ACTOR")
+            if "result" in request:
+                typer.echo(request["result"]["evidence"])
+            elif "reason" in request:
+                typer.echo(request["reason"])
         if status == "waiting":
             typer.echo("Repeat with --monitor --watch 300 to refresh.")
         elif status == "repair":

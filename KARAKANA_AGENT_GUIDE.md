@@ -75,7 +75,7 @@ Pull request
   ↓
 CI and evaluation checks
   ↓
-Human review
+Independent technical review and any mandatory human review
   ↓
 Merge
 ```

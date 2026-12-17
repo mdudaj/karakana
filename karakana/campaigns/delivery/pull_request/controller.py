@@ -8,18 +8,18 @@ from karakana.safety.codex import detect_secret_like_content
 from karakana.traces.schemas import redact_value
 
 from ...manifest import digest, packed
-from ..contract import _fields, _name, _require
+from ..contract import _fields, _name, _names, _require
 from ..journal import expire, load, log, operation_id
 from ..readiness import evaluate
 from ..recovery import Journal, _advance
-from . import github
+from . import github, reviews
 
 
 def inspect(spec, now):
     """The trusted controller issues a scoped M1 snapshot after verifying the candidate."""
     _fields(spec, "destination snapshot")
     dest, plan = spec["destination"], spec["snapshot"]
-    _fields(dest, "repo branch base evidence reviewer title")
+    _fields(dest, "repo branch base evidence reviewer title", "workers")
     _name(dest["repo"], re.compile(r"[\w-]+/[\w-][\w.-]*", re.ASCII))
     for key in ("branch", "base", "evidence"):
         _name(dest[key], re.compile(r"[\w-][\w./-]{0,199}", re.ASCII))
@@ -31,6 +31,9 @@ def inspect(spec, now):
     _require(redact_value(dest) == dest and not detect_secret_like_content(packed(dest)), "Sensitive destination")
     _require(isinstance(plan, dict), "Expected a delivery snapshot")
     evaluate(plan)
+    if plan["review"] == "automated":
+        _names(dest.get("workers"))
+        _require(dest["workers"], "Name the implementing workers before delegating review")
     report = evaluate(dict(plan, now=now))
     target = plan["target"]
     for key in ("head", "base"):
@@ -38,8 +41,8 @@ def inspect(spec, now):
     _require(target["head"] != target["base"] and target["policy"] == digest(dest),
              "Bind distinct revisions and the exact destination to the policy")
     _require(target["mode"] == "pull-request" and set(plan["grants"]) == {"preview", "publish"}
-             and plan["review"] == "human" and "monitor" in plan["ready"] and "recovery" in plan["ready"],
-             "Expected a monitored PR-only grant with a human review path")
+             and "monitor" in plan["ready"] and "recovery" in plan["ready"],
+             "Expected a monitored PR-only grant with a review path")
     _require(plan["now"] <= now and report["next"] == "publish"
              and all(event["kind"] == "observed" and event["binding"] == report["binding"]
                      and event["key"] not in ("pr", "review") and not event["key"].startswith("ci.")
@@ -50,7 +53,7 @@ def inspect(spec, now):
 
 
 class Publication(Journal):
-    def refresh(self, run, seal, poll, *, pr=None, checks=None, review=None):
+    def refresh(self, run, seal, poll, *, pr=None, checks=None, review=None, destination=None, author=None):
         """Fence older polls. No partially refreshed mixture of yesterday's and today's CI."""
         with self.transaction() as (db, now):
             expire(db, now)
@@ -60,8 +63,10 @@ class Publication(Journal):
             _require(report["binding"] == seal and not report["holds"]
                      and {"monitor", "recovery"} <= set(plan["ready"]),
                      "Delivery scope or authority changed. Inspect recovery status.")
+            independent = None
             if pr is None:
                 state["poll"] = poll
+                state["pr_confirmed"] = False
             else:
                 _require(state["poll"] == poll, "Superseded by a newer monitor")
                 _require(report["proof"]["pr"].get("source") == f"github/pr/{pr}",
@@ -79,7 +84,12 @@ class Publication(Journal):
                 if state.get("github") != observation:
                     log(db, run, now, "github", **observation)
                     state["github"] = observation
-            return _advance(db, run, state)
+                state["pr_confirmed"] = True
+                independent = reviews.enqueue(db, run, now, state, destination, author)
+            result = _advance(db, run, state)
+            if independent:
+                result["independent"] = independent
+            return result
 
 
 def _poll(journal, run, info, publish, provider):
@@ -110,7 +120,11 @@ def _poll(journal, run, info, publish, provider):
     _require(pr, "No confirmed PR. Inspect the branch and recovery journal before any new write.")
     checks = github.checks(pr, info["checks"])
     review = github.review(pr)
-    report = journal.refresh(run, seal, poll, pr=pr["number"], checks=checks, review=review)
+    author = pr["author"]["login"] if pr["author"] else None
+    if "workers" in dest:
+        _require(author, "Verify the PR author before delegating review")
+    report = journal.refresh(run, seal, poll, pr=pr["number"], checks=checks, review=review,
+                             destination=dest, author=author)
     if report["ready_to_finish"]:
         status = "complete"
     elif "fail" in checks.values():
@@ -119,7 +133,8 @@ def _poll(journal, run, info, publish, provider):
         _require(report["next"] == "wait", "Evidence expired or held. Inspect recovery status.")
         status = "waiting"
     return dict(status=status, run=run, url=f"https://github.com/{dest['repo']}/pull/{pr['number']}",
-                checks=checks, review=review, notice=report["notice"])
+                checks=checks, review=review, notice=report["notice"],
+                independent=report.get("independent"))
 
 
 def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github, clock=time.time):

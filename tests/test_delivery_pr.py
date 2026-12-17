@@ -302,3 +302,143 @@ def test_watch_retries_transient_reads(remote, publish, monkeypatch):
     assert publish(watch=10)["status"] == "complete"
     assert publish(watch=10)["status"] == "complete"
     assert len(remote.calls) == 1
+
+
+@pytest.fixture
+def delegated(preview):
+    prepare = runpy.run_path(str(Path(__file__).parents[1] / "docs/examples/pr-roster.py"))["prepare"]
+    destination = dict(repo="example/karakana", branch="feat/roster", base="main", title="Roster trial",
+                       evidence="docs/roster.md", reviewer="technical", workers=["implementer", "tester"])
+    return prepare(destination, "a" * 40, "b" * 40, preview, 100)
+
+
+@pytest.fixture
+def desk(tmp_path, remote, delegated):
+    from karakana.campaigns.delivery.pull_request.reviews import Reviews
+
+    clock = [100]
+    approval = inspect(delegated, 100)["approval"]
+    journal = Reviews(tmp_path, clock=lambda: clock[0])
+
+    def refresh():
+        return deliver(tmp_path, delegated, publish=approval, clock=journal.clock)
+
+    return journal, refresh, clock
+
+
+def reply(claim, verdict="pass"):
+    return {key: claim[key] for key in ("request", "head", "base")} | dict(
+        actor=claim["ticket"]["actor"], attempt=claim["ticket"]["attempt"], verdict=verdict,
+        evidence="Inspected the pinned diff and verified the retry tests.")
+
+
+def test_request_while_ci_pending_and_reuse_after_restart(desk, remote):
+    journal, refresh, clock = desk
+    remote.contexts["nodes"] = []
+    first = refresh()
+    run = first["run"]
+    request = first["independent"]
+    assert first["status"] == "waiting" and request["action"] == "delegate"
+    assert request["head"] in request["assignment"] and request["base"] in request["assignment"]
+    assert refresh()["independent"] == request
+    claim = journal.claim(run, "outside")
+    assert refresh()["independent"]["action"] == "reviewing"
+    result = journal.submit(run, reply(claim))
+    assert journal.submit(run, reply(claim)) == result
+    assert result["action"] == "passed"
+    clock[0] += 901
+    remote.contexts["nodes"] = [check("skill-eval"), check("pr-review")]
+    completed = refresh()
+    assert completed["status"] == "complete" and completed["independent"] == result
+    assert completed["review"] == "pending"
+    actions = [event["action"] for event in journal.history(run)]
+    for action in ("review-request", "review-claim", "review-result", "complete"):
+        assert actions.count(action) == 1
+    assert len(remote.calls) == 1
+
+
+def test_human_only_path_cannot_be_delegated(publish, remote, tmp_path):
+    from karakana.campaigns.delivery.pull_request.reviews import Reviews
+
+    result = publish()
+    assert result["independent"] is None
+    with pytest.raises(ValueError, match="No active"):
+        Reviews(tmp_path, clock=lambda: 101).claim(result["run"], "reviewer")
+
+
+@pytest.mark.parametrize("actor", ["Implementer", "tester", "writer", "github-publisher", "roster-controller"])
+def test_no_self_review(desk, actor):
+    journal, refresh, _ = desk
+    run = refresh()["run"]
+    with pytest.raises(ValueError, match="different independent"):
+        journal.claim(run, actor)
+    assert refresh()["independent"]["action"] == "delegate"
+
+
+def test_single_reviewer_ownership(desk):
+    journal, refresh, _ = desk
+    run = refresh()["run"]
+    with ThreadPoolExecutor(2) as pool:
+        results = [pool.submit(journal.claim, run, name) for name in ("reader1", "reader2")]
+    assert sum(f.exception() is None for f in results) == 1
+    assert refresh()["independent"]["action"] == "reviewing"
+
+
+@pytest.mark.parametrize("field", ["request", "actor", "attempt", "head", "base", "verdict", "evidence"])
+def test_wrong_or_incomplete_review_cannot_pass(desk, field):
+    journal, refresh, _ = desk
+    run = refresh()["run"]
+    claim = journal.claim(run, "reader")
+    with pytest.raises(ValueError):
+        journal.submit(run, reply(claim) | {field: "wrong"})
+    assert refresh()["independent"]["action"] == "reviewing"
+
+
+@pytest.mark.parametrize(("verdict", "action"), [("repair", "repair"), ("decision", "escalate"),
+                                                  ("authority", "escalate")])
+def test_route_reviewer_findings_without_widening_pr_scope(desk, verdict, action):
+    journal, refresh, _ = desk
+    run = refresh()["run"]
+    claim = journal.claim(run, "reader")
+    journal.submit(run, reply(claim, verdict) | {"evidence": "The migration would lose existing rows."})
+    with pytest.raises(ValueError, match="conflicting"):
+        journal.submit(run, reply(claim))
+    report = refresh()
+    assert report["independent"]["action"] == action
+    assert report["status"] == "complete" and report["review"] == "pending"
+
+
+@pytest.mark.parametrize("timeout", [True, False])
+def test_reassign_once_then_surface_unavailability(desk, timeout):
+    journal, refresh, clock = desk
+    run = refresh()["run"]
+    for actor, action in [("reader", "delegate"), ("fallback", "escalate")]:
+        claim = journal.claim(run, actor)
+        if timeout:
+            clock[0] += 901
+        else:
+            journal.submit(run, reply(claim, "unavailable") | {"evidence": "Cannot access the candidate."})
+        assert refresh()["independent"]["action"] == action
+        with pytest.raises(ValueError):
+            journal.submit(run, reply(claim))
+        with pytest.raises(ValueError):
+            journal.claim(run, actor)
+    with pytest.raises(ValueError):
+        journal.claim(run, "third")
+
+
+@pytest.mark.parametrize("change", ["expired", "revoked", "head"])
+def test_hold_invalidates_inflight_review(desk, tmp_path, remote, change):
+    journal, refresh, clock = desk
+    run = refresh()["run"]
+    claim = journal.claim(run, "reader")
+    if change == "expired":
+        clock[0] += 3600
+    elif change == "revoked":
+        Publication(tmp_path, clock=journal.clock).control(run, 1, dict(state="revoked", reason="stop"))
+    else:
+        remote.repo["head"]["target"]["oid"] = "e" * 40
+        with pytest.raises(ValueError, match="changed head"):
+            refresh()
+    with pytest.raises(ValueError, match="No active"):
+        journal.submit(run, reply(claim))

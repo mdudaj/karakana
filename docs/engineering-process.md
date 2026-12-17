@@ -46,6 +46,17 @@ group may span repositories only where the authorization covers each one.
    for each item. A group receipt or protocol check cannot replace these checks.
    Keep deployment, live data changes and unrelated work outside merge approval.
 
+### Independent review
+
+For approved Karakana implementation work, delegate technical review to a
+separate reviewer agent while CI runs. Follow the [host procedure](delivery/2026-12-17-independent-review.md#host-procedure).
+The owner requested this default on 17 December 2026 after PR 69. It supersedes
+the prior routine owner checkpoint for self-improvement. It leaves explicit
+human-only gates, high-risk approvals and repository rules intact. Resolve
+repairable findings within scope. Preserve the reviewer identity and verdict
+for the same head, target, policy and evidence. Only escalate a concrete gap.
+A review request, generated prompt or green CI job cannot satisfy review.
+
 ### Milestone sizing and release
 
 Split oversized scope before starting. Keep queued milestones inactive and keep

@@ -27,7 +27,7 @@ def prepare(destination, head, base, trial, now):
                        environment="disposable", policy=digest(destination), scope="capability", mode="pull-request"),
         "now": now, "valid_until": now + 3600, "state": "active",
         "grants": ["preview", "publish"], "ready": ["inputs", "monitor", "recovery", "ci", "review"],
-        "review": "human", "checks": ["skill-eval", "pr-review"],
+        "review": "automated" if "workers" in destination else "human", "checks": ["skill-eval", "pr-review"],
         "tasks": [dict(id="roster", repo=project, resources=[], depends_on=[], cost=1,
                        isolated=True, location="local")],
         "capacity": dict(slots=1, risk_limit=1, budget=2, shared_budget=2, busy=[]),
@@ -53,7 +53,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo")
     parser.add_argument("title")
-    parser.add_argument("--reviewer", required=True)
+    parser.add_argument("--reviewer", default="independent-reviewer")
+    parser.add_argument("--worker", action="append", help="Implementer session ID. Repeat for all workers.")
+    parser.add_argument("--human-review", action="store_true", help="Preserve a mandatory human review path.")
     parser.add_argument("--base", default="main")
     parser.add_argument("--evidence", default="docs/delivery/2026-12-17-m4-pull-request.md")
     args = parser.parse_args()
@@ -62,6 +64,10 @@ if __name__ == "__main__":
     branch = git("symbolic-ref", "--short", "HEAD").decode().strip()
     destination = dict(repo=args.repo, title=args.title, branch=branch, base=args.base,
                        reviewer=args.reviewer, evidence=args.evidence)
+    if not args.human_review:
+        if not args.worker:
+            parser.error("Name each implementing --worker, or use --human-review for a mandatory human gate")
+        destination["workers"] = args.worker
     for path in Path(runner.__file__).parent.iterdir():
         if path.suffix in (".py", ".html"):
             if path.read_bytes() != git("show", f"{head}:karakana/campaigns/delivery/preview/{path.name}"):

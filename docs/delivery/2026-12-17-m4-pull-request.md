@@ -25,11 +25,11 @@ Ready for implementation. Work on this workstation, offline fixtures first. Add 
 
 Run from the same trusted checkout and keep the same input and private journal on restart. Use a fresh, already pushed task branch with a local tracking ref for the target. The command never pushes Git refs. Install the candidate with `python -m pip install -e ".[dev]"`. For remote operations use an authenticated GitHub CLI with repository access. Do not put credentials in the input.
 
-The [roster example](../examples/pr-roster.py) reads local Git refs, compares the installed Preview files with the candidate and runs the disposable app. It writes a one-hour input to standard output. Replace the example repo, title and reviewer path. Set `--evidence` to a nonempty committed file with your acceptance evidence and reproduction steps. The example assumes Karakana's two CI jobs. The reviewer path identifies the agreed process and does not send a review request.
+The [roster example](../examples/pr-roster.py) reads local Git refs, compares the installed Preview files with the candidate and runs the disposable app. It writes a one-hour input to standard output. Replace the example repo, title and reviewer path. Set `--evidence` to a nonempty committed file with your acceptance evidence and reproduction steps. The example assumes Karakana's two CI jobs. Use the [independent review procedure](2026-12-17-independent-review.md#host-procedure) for routine work. Name each implementing worker. Use `--human-review` for an explicit human-only path. Neither path sends GitHub messages.
 
 ```bash
 mkdir -p .karakana
-python docs/examples/pr-roster.py OWNER/REPO 'Verify roster recovery' --reviewer owner > .karakana/pr.json
+python docs/examples/pr-roster.py OWNER/REPO 'Verify roster recovery' --worker implementer > .karakana/pr.json
 karakana delivery pr .karakana/pr.json
 ```
 
@@ -52,7 +52,7 @@ The default performs one pass. A watch polls about every 15 seconds for up to 36
 
 ### Adapter contract and limits
 
-A trusted verifier can supply a JSON object containing `destination` and an [M1 snapshot](../examples/roster-readiness.json). See the example's `prepare` function for the exact fields. Bind the destination with `target.policy = digest(destination)`, the Git head and target SHA with `target.head` and `target.base`, and each observed task, Preview and journey result with the M1 binding. Scope grants to preview and publish, require human review, name the required checks and set mode to `pull-request`. Import no PR, review or CI receipts. Use trusted inputs only. Digests bind values and cannot authenticate their issuer. The input and local journal belong to the operator. Only the title, refs, evidence link, reviewer path and operation marker go to GitHub.
+A trusted verifier can supply a JSON object containing `destination` and an [M1 snapshot](../examples/roster-readiness.json). See the example's `prepare` function for the exact fields. Bind the destination with `target.policy = digest(destination)`, the Git head and target SHA with `target.head` and `target.base`, and each observed task, Preview and journey result with the M1 binding. Scope grants to preview and publish, choose delegated technical or required human review, name the required checks and set mode to `pull-request`. Import no PR, review or CI receipts. Use trusted inputs only. Digests bind values and cannot authenticate their issuer. The input and local journal belong to the operator. Only the title, refs, evidence link, reviewer path and operation marker go to GitHub.
 
 This pilot expects unique GitHub Actions check names from pull request workflows on the current commit. It checks the workflow creation time against the PR and holds ambiguity, including more than 100 check contexts. It does not discover branch protection, resolve review threads or determine merge eligibility. GitHub review reporting uses current-head human opinions and the repository verdict. A review in another channel is outside that report. CI repair requiring edits, existing unrelated PRs, target drift, new candidates and expired grants need reconciliation outside this command. There is no persistent background service.
 

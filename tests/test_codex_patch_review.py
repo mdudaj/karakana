@@ -35,3 +35,13 @@ def test_patch_review_flags_viewflow_state():
     review = review_patch_text(diff, "patch")
 
     assert any(f.finding_type == "viewflow_process_state" for f in review.findings)
+
+
+def test_karakana_routine_review_guidance_preserves_protected_and_unscoped_gates():
+    docs = "diff --git a/README.md b/README.md\n+++ b/README.md\n@@\n+hello\n"
+    routine = review_patch_text(docs, project="karakana")
+    assert not routine.requires_human_review
+    assert "independent technical review" in " ".join(routine.recommended_next_actions)
+    assert review_patch_text(docs).requires_human_review
+    assert review_patch_text(docs, project="other").requires_human_review
+    assert review_patch_text(docs.replace("hello", "payment"), project="karakana").requires_human_review

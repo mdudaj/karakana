@@ -105,6 +105,7 @@ def review_patch_text(diff: str, patch_run_id: str | None = None, skillpack_cont
         risk_level=risk,
         findings=findings,
         blocked=blocked,
+        requires_human_review=project != "karakana" or risk in {"high", "critical"},
         recommended_next_actions=_next_actions(blocked, risk),
         project=project,
         skillpack=skillpack,
@@ -241,7 +242,7 @@ def _next_actions(blocked: bool, risk: str) -> list[str]:
         return ["Stop and inspect blocking safety findings.", "Do not publish or apply this patch automatically."]
     if risk in {"high", "critical"}:
         return ["Request senior human review.", "Consider GPT-6 Sol follow-up review."]
-    return ["Run relevant tests.", "Proceed only after human review."]
+    return ["Run relevant tests.", "Request independent technical review. Preserve mandatory human gates."]
 
 
 def _findings_markdown(findings: list[PatchReviewFinding]) -> str:
