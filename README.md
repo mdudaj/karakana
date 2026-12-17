@@ -104,6 +104,7 @@ See:
 - [Read-only delivery readiness and Adaptive scheduling](docs/delivery-readiness.md)
 - [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
 - [Verify a local capability and recover a document handoff](docs/delivery/2026-12-17-h6-capability-preview.md#operator-guide)
+- [Resume an interrupted local Preview](docs/delivery/2026-12-17-h7-preview-recovery.md#operator-guide)
 - [Run a disposable roster Preview](docs/delivery/2026-12-17-m3-preview.md)
 - [Integrate approved PRs in order](docs/delivery/2026-12-17-m5-integration.md#operator-guide)
 - [Diagnose, reproduce and recheck a roster failure](docs/delivery/2026-12-17-h4-runtime-visibility.md#operator-guide)

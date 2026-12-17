@@ -17,7 +17,8 @@ PILOT, UPGRADE, DIAGNOSIS, MAINTENANCE = (
     "docs/delivery/2026-12-17-" + name + ".md"
     for name in ("harness-engineering", "h3-behavior", "h4-runtime-visibility", "h5-maintenance")
 )
-GUIDES = (PILOT, UPGRADE, DIAGNOSIS, MAINTENANCE, "docs/delivery/2026-12-17-h6-capability-preview.md")
+GUIDES = (PILOT, UPGRADE, DIAGNOSIS, MAINTENANCE, "docs/delivery/2026-12-17-h6-capability-preview.md",
+          "docs/delivery/2026-12-17-h7-preview-recovery.md")
 READINESS = "karakana/campaigns/delivery/readiness.py"
 PREFIX = re.compile(r"^(?:python(?:3(?:\.\d+)?)?\s+-m\s+)?karakana\s+harness\b")
 REQUIRED = {

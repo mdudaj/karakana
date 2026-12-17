@@ -101,8 +101,12 @@ def _advance(db, run, state, *, root=None):
     report = _project(db, run, state)
     if state.get("managed_preview"):
         from .preview.catalog import current
+        from .preview.progress import consistent
         if root is None or not current(report["target"], root):
             report["holds"]["all"] = "preview-inputs-changed"
+        elif not consistent(db, run, state, report):
+            report["holds"]["all"] = "preview-evidence-changed"
+        if report["holds"].get("all") in ("preview-inputs-changed", "preview-evidence-changed"):
             report.update(next="hold", queue=[], selected=[], ready_to_start=False,
                           ready_unattended=False, ready_to_finish=False, wake_on=["repeat-preview"])
         # Only the built-in local executor supplies attendance for these tasks.
@@ -157,12 +161,15 @@ class Journal(Storage):
         return _advance(db, run, state, root=self.path.parents[2])
 
     def _worker_state(self, db, run, now):
+        return self._owned_state(db, run, now)
+
+    def _owned_state(self, db, run, now):
         state = load(db, run, now)
         _require(state.get("managed_preview", False) == self.managed_preview,
                  "Only the built-in Preview controller may supply these receipts")
         return state
 
-    def start(self, snapshot, *, reviewer=None):
+    def start(self, snapshot, *, reviewer=None, learning=False):
         plan = deepcopy(snapshot)
         seal = evaluate(plan)["binding"]
         if reviewer is not None:
@@ -179,7 +186,8 @@ class Journal(Storage):
         _require(not any(e["key"] == "review" for e in plan["events"]),
                  "Supply the review through observe with independent reviewer provenance")
         _require(redact_value(plan) == plan, "Remove secret-like fields before journaling")
-        seed = digest([plan, reviewer])
+        _require(not learning or self.managed_preview, "Learning requires managed Preview")
+        seed = digest([plan, reviewer, learning] if self.managed_preview else [plan, reviewer])
         with self.transaction(create=True) as (db, now):
             expire(db, now)
             existing = db.execute("SELECT seed FROM runs WHERE id=?", (run,)).fetchone()
@@ -190,6 +198,10 @@ class Journal(Storage):
                 plan["now"] = now
                 state = {"plan": plan, "reviewer": reviewer, "generation": 1, "managed_preview": self.managed_preview,
                          "prior_spend": _spent(db), "bindings": [seal], "exhausted": []}
+                if self.managed_preview:
+                    from .preview.progress import configuration
+                    state["preview"] = dict(version=1, learning=learning, trials={}, width=0,
+                                            configuration=configuration(plan, learning))
                 db.execute("INSERT INTO runs(id,seed,state,last_tick) VALUES(?,?,?,?)",
                            (run, seed, packed(state), now))
                 log(db, run, now, "start", target=target, seed=seed, owner=plan["owner"],
@@ -306,7 +318,7 @@ class Journal(Storage):
         _name(reason)
         with self.transaction() as (db, now):
             expire(db, now)
-            state = self._worker_state(db, run, now)
+            state = self._owned_state(db, run, now)
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             task = _task(plan, row["name"])

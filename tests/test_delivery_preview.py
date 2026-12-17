@@ -56,8 +56,8 @@ def test_failed_journey_cannot_complete(tmp_path, monkeypatch):
         raise runner.PreviewError("independent check failed")
     monkeypatch.setattr(runner, "inspect_database", fail)
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(app, ["delivery", "preview", "--strategy", "sequential"])
-    assert result.exit_code != 0 and "independent check failed" in result.output
+    with pytest.raises(runner.PreviewError, match="independent check failed"):
+        controller.run_preview(tmp_path, "sequential")
     assert not list(tmp_path.rglob("roster.db"))
 
 

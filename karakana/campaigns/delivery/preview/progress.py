@@ -1,0 +1,128 @@
+"""Durable evidence for managed local trials. The journal owns every transition."""
+
+import sys
+
+from ...manifest import digest, packed
+from ..journal import expire, log, operation_id
+from ..recovery import Journal
+from .catalog import CAPABILITIES, ROSTER
+from .runner import require
+
+_MODULE_CODE = sys._getframe().f_code
+
+
+def valid_result(spec, result):
+    expected = spec.journeys | dict.fromkeys(
+        ("clean-start", "launch", "recovery", "persistence", "handoff", "denial"), True)
+    return isinstance(result, dict) and packed(result) == packed(expected)
+
+
+def configuration(plan, learning):
+    return digest([plan["strategy"], plan["valid_until"], plan["context"], learning])
+
+
+def consistent(db, run, state, status):
+    """Check receipts in both directions, including when a generic reader asks for readiness."""
+    plan, target = state["plan"], status["target"]
+    spec = CAPABILITIES[target["project"]]
+    saved = state.get("preview")
+    if (not isinstance(saved, dict) or saved.get("version") != 1 or type(saved.get("learning")) is not bool
+            or saved.get("configuration") != configuration(plan, saved["learning"])
+            or (saved["learning"] and spec is not ROSTER) or not isinstance(saved.get("trials"), dict)
+            or saved.get("width") not in (0, 1, 2) or status["binding"] != state["bindings"][0]
+            or run != digest([spec.name, target["outcome"]])[:24]
+            or target["mode"] != "preview" or target["environment"] != "capability-preview"
+            or plan["journeys"] != spec.journeys):
+        return False
+    notice, = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()
+    if notice is not None and notice != operation_id(run, status["binding"], "complete"):
+        return False
+    trials = {}
+    confirmed = set()
+    for name, item in saved["trials"].items():
+        if name not in ("full", "targeted") or not isinstance(item, dict) or not valid_result(spec, item.get("result")):
+            return False
+        key = "task." + name
+        operation = operation_id(run, status["binding"], key)
+        row = db.execute("SELECT * FROM attempts WHERE run=? AND attempt=? AND operation=? AND name=?",
+                         (run, item.get("attempt"), operation, key)).fetchone()
+        if not row or row["phase"] not in ("started", "unknown", "confirmed"):
+            return False
+        detail = packed(dict(attempt=row["attempt"], result=digest(item["result"])))
+        if not db.execute("SELECT 1 FROM history WHERE run=? AND action='verified' AND detail=?",
+                          (run, detail)).fetchone():
+            return False
+        if row["phase"] == "confirmed":
+            source = "trial/" + digest(item["result"])
+            if row["receipt"] != source or status["proof"][key].get("source") != source:
+                return False
+            confirmed.add(name)
+        trials[name] = item["result"]
+    if not status["holds"] and confirmed != set(status["completed"]):
+        return False
+    source = "verification/" + digest(trials)
+    return all(key.startswith("task.") or proof["status"] != "pass" or
+               (len(confirmed) == 2 and proof["source"] == source) for key, proof in status["proof"].items())
+
+
+def eligible(status):
+    require(not status["holds"] and not status["checkpoints"],
+            f"Preview stopped for {status['run']}. Inspect recovery resume for holds and authority.")
+
+
+class PreviewJournal(Journal):
+    managed_preview = True
+
+    def _worker_state(self, db, run, now):
+        # Check within the transaction that will claim, dispatch, settle or observe.
+        state = self._owned_state(db, run, now)
+        eligible(self._record(db, run, state))
+        return state
+
+    def progress(self, run, *, reclaim=False, width=0):
+        with self.transaction() as (db, now):
+            expire(db, now)
+            state = self._owned_state(db, run, now)
+            status = self._record(db, run, state)
+            eligible(status)
+            saved = state["preview"]
+            if reclaim:
+                # Only the exclusive controller may conclude that no worker owns a claim.
+                for row in status["outstanding"]:
+                    if row["phase"] == "claimed":
+                        db.execute("UPDATE attempts SET phase='expired' WHERE attempt=?", (row["attempt"],))
+                        log(db, run, now, "expired", attempt=row["attempt"], operation=row["operation"],
+                            reason="controller-replaced")
+                status = self._record(db, run, state)
+            if width > saved["width"]:
+                saved["width"] = width
+                self._record(db, run, state)
+            return status, state["plan"], saved
+
+    def checkpoint(self, run, attempt, result):
+        """Commit only after the independent observer returned and its fixture stopped."""
+        with self.transaction() as (db, now):
+            expire(db, now)
+            state = self._owned_state(db, run, now)
+            status = self._record(db, run, state)
+            eligible(status)
+            row = next((item for item in status["outstanding"] if item["attempt"] == attempt), None)
+            require(row and row["phase"] == "started", "Preview worker lost its lease")
+            name = row["name"].removeprefix("task.")
+            saved = state["preview"]["trials"]
+            require(name not in saved, "Duplicate Preview checkpoint")
+            saved[name] = dict(attempt=attempt, result=result)
+            log(db, run, now, "verified", attempt=attempt, result=digest(result))
+            eligible(self._record(db, run, state))
+
+    def recover(self, run):
+        status, plan, saved = self.progress(run, reclaim=True)
+        for row in status["outstanding"]:
+            item = saved["trials"].get(row["name"].removeprefix("task."))
+            require(item, f"Uncertain trial for {run}. Inspect recovery resume. No work was replayed.")
+            source = "trial/" + digest(item["result"])
+            if row["phase"] == "unknown":
+                self.reconcile(run, row["attempt"], "confirmed", source)
+            else:
+                self.finish(run, row["attempt"], source)
+        return self.progress(run)
