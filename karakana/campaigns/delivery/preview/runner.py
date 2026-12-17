@@ -102,47 +102,53 @@ def inspect_database(root, expected):
     return len(records), len(imports)
 
 
-def _view(ports, role):
-    status, body = request(ports[role], "/roster")
-    require(status == 200, f"{role} could not open the roster")
-    return json.loads(body)
+def exercise(root, files, context, *, check=lambda: None):
+    def fetch(*args):
+        check()
+        return request(*args)
 
+    def view(ports, role):
+        status, body = fetch(ports[role], "/roster")
+        require(status == 200, f"{role} could not open the roster")
+        return json.loads(body)
 
-def exercise(root, files, context):
     stage(root, files)
     require("policy" in context and "import" in context, "Required guidance is unavailable")
     paths = json.loads(context["import"])
+    check()
     with server(root, interrupt=True) as ports:
-        valid = request(ports["coordinator"], paths["valid"])[1]
-        invalid = request(ports["coordinator"], paths["invalid"])[1]
-        require(valid == sample(False) and invalid == sample(True), "Incorrect download fixtures")
-        status, page = request(ports["coordinator"], "/")
+        status, valid = fetch(ports["coordinator"], paths["valid"])
+        require(status == 200 and valid == sample(False), "Incorrect corrected roster download")
+        status, invalid = fetch(ports["coordinator"], paths["invalid"])
+        require(status == 200 and invalid == sample(True), "Incorrect invalid roster download")
+        status, page = fetch(ports["coordinator"], "/")
         require(status == 200 and b'for="file"' in page, "Missing coordinator form")
-        require(_view(ports, "reviewer")["people"] == [], "Expected a clean roster")
+        require(view(ports, "reviewer")["people"] == [], "Expected a clean roster")
         inspect_database(root, [])
         for role in ("reviewer", "viewer"):
-            require(request(ports[role], "/imports", valid)[0] == 403, f"{role} could import")
-        status, error = request(ports["coordinator"], "/imports", invalid)
+            require(fetch(ports[role], "/imports", valid)[0] == 403, f"{role} could import")
+        status, error = fetch(ports["coordinator"], "/imports", invalid)
         require(status == 422 and "Row 12" in json.loads(error)["error"], "Missing row correction")
         rejected, _ = inspect_database(root, [])
         try:
-            request(ports["coordinator"], "/imports", valid)
+            fetch(ports["coordinator"], "/imports", valid)
         except http.client.RemoteDisconnected:
             pass
         else:
             raise PreviewError("The deliberate response loss did not occur")
     corrected, _ = inspect_database(root, PEOPLE)
+    check()
     with server(root) as ports:
         restored, _ = inspect_database(root, PEOPLE)
-        reviewer = _view(ports, "reviewer")
+        reviewer = view(ports, "reviewer")
         require(reviewer == {"people": [list(p) for p in PEOPLE], "count": 11,
                              "audit": [["coordinator", 11]]}, "Reviewer handoff failed")
-        require(_view(ports, "viewer") == {"count": 11}, "Viewer received restricted fields")
-        status, reply = request(ports["coordinator"], "/imports", valid)
+        require(view(ports, "viewer") == {"count": 11}, "Viewer received restricted fields")
+        status, reply = fetch(ports["coordinator"], "/imports", valid)
         require(status == 200 and json.loads(reply) == {"count": 11, "replayed": True},
                 "Retry did not return the original receipt")
-        require(request(ports["coordinator"], "/imports", invalid)[0] == 409, "Request key was rebound")
-        require(_view(ports, "reviewer") == reviewer, "Retry changed visible records")
+        require(fetch(ports["coordinator"], "/imports", invalid)[0] == 409, "Request key was rebound")
+        require(view(ports, "reviewer") == reviewer, "Retry changed visible records")
         retried, audits = inspect_database(root, PEOPLE)
     require(all((root / name).read_bytes() == data for name, data in files.items()), "Candidate changed")
     return {"invalid": rejected, "corrected": corrected, "restart": restored, "retry": retried,
