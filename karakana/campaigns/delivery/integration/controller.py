@@ -104,7 +104,7 @@ def _authorized(db, now, merged):
 def _admit(store, plan, index, root, guard, merged):
     entry = plan["candidates"][index]
     spec = entry["spec"]
-    report = deliver(root, spec, monitor=True, clock=store.clock, recover=True)
+    report = deliver(root, spec, monitor=True, clock=store.clock, recover=True, include_poll=True)
     if report.get("independent") and report["independent"]["action"] in ("delegate", "repair", "escalate"):
         return None, dict(status=report["independent"]["action"], run=report["run"], independent=report["independent"])
     if report["status"] != "complete":
@@ -112,9 +112,21 @@ def _admit(store, plan, index, root, guard, merged):
     decision = report["independent"]
     if plan["review"] == "independent" and (not decision or decision["action"] != "passed"):
         return None, dict(status=decision["action"] if decision else "hold", run=report["run"], independent=decision)
-    run, target = report["run"], report["target"]
+    target = report["target"]
     tree = roster.tree(root, target["base"], target["head"])
     roster.verify(root, tree)
+    branch = digest([spec["destination"]["repo"].casefold(), spec["destination"]["branch"]])
+    # Use the publisher's fence from the last provider read through dispatch.
+    # A monitor cannot supersede the passing observation after intent commits.
+    with _lock(store.path.with_name("publisher-" + branch + ".lock")) as lock:
+        _require(lock is not None, "Publication refresh in progress. Resume integration.")
+        return _dispatch(store, plan, index, guard, merged, report, tree)
+
+
+def _dispatch(store, plan, index, guard, merged, report, tree):
+    entry = plan["candidates"][index]
+    spec = entry["spec"]
+    run, target, decision = report["run"], report["target"], report["independent"]
     operation = operation_id(run, report["binding"], "pr")
     pr = github.lookup(spec["destination"], target, operation)
     _require(pr, "Missing PR before integration")
@@ -130,14 +142,19 @@ def _admit(store, plan, index, root, guard, merged):
         _require(state["remote_pr"] == github.identity(pr), "PR identity changed before integration")
         _require(current["ready_to_finish"] and current["binding"] == report["binding"]
                  and {"monitor", "recovery"} <= set(state["plan"]["ready"])
-                 and state.get("pr_confirmed") and now < plan["valid_until"] and guard(),
+                 and state.get("pr_confirmed") and state["poll"] == report["poll"]
+                 and now < plan["valid_until"] and guard(),
                  "Authority or evidence changed before merge")
         if decision:
             _require(state["independent"]["result"] == decision["result"]
                      and decision["request"] == digest([run, report["binding"], pr["number"], pr["author"]["login"]]),
                      "Independent review no longer matches")
+        # Only the latest authoritative observation for each key can expire a gate.
+        until = min(plan["valid_until"], state["plan"]["valid_until"],
+                    *(row["until"] for row in current["proof"].values() if row["status"] == "pass"))
         _record(db, run, now, plan["group"], "intent", **intent)
     _require(guard(), "Integration input changed or launcher stopped after intent")
+    _require(store.clock() < until, "Integration evidence expired after intent")
     try:
         remote.squash(intent)
     except github.Unavailable:

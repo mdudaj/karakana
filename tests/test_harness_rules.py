@@ -23,8 +23,9 @@ def explain(*args):
 
 def test_index_and_architecture_are_navigable():
     assert {r.id for r in RULES} == {"readiness-determinism", "release-authority", "release-downloads",
-                                      "roster-upgrade", "roster-diagnostics", "capability-preview", "integration-recovery"}
-    assert len(RULES) == 7
+                                      "roster-upgrade", "roster-diagnostics", "capability-preview", "integration-recovery",
+                                      "delivery-orchestration"}
+    assert len(RULES) == 8
     for guide in ("AGENTS.md", "README.md", "ubongo/projects/karakana/architecture.md"):
         assert "ARCHITECTURE.md" in (ROOT / guide).read_text()
     assert "readiness.evaluate" in (ROOT / "ARCHITECTURE.md").read_text()
@@ -42,7 +43,8 @@ def test_discovery_from_path():
     assert explain() == ("all", [r.id for r in RULES])
     assert explain("./" + DELIVERY + "readiness.py") == ("paths", [CLOCK.id, CAPABILITY.id])
     assert explain(DELIVERY + "preview/seal.py") == ("paths", [CAPABILITY.id])
-    assert explain(DELIVERY + "continuation.py") == ("paths", ["integration-recovery"])
+    assert explain(DELIVERY + "continuation.py") == ("paths", ["integration-recovery", "delivery-orchestration"])
+    assert explain(DELIVERY + "run.py") == ("paths", ["delivery-orchestration"])
     assert explain("tests/roster_runtime.py") == ("paths", [VISIBILITY.id])
     assert explain("tests/roster_contract.py")[1] == [UPGRADE.id, VISIBILITY.id]
     assert explain(DELIVERY + "preview/roster_v2.py") == ("paths", [UPGRADE.id])
@@ -83,10 +85,10 @@ def test_git_changes_include_both_names_and_untracked_files(tmp_path, monkeypatc
     assert explain("--changed")[1] == [CLOCK.id, CAPABILITY.id]
     git("add", ".")
     old.rename(new)
-    assert explain("--changed")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
+    assert explain("--changed")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id, "delivery-orchestration"]
     git("add", ".")
     git("commit", "-m", "move")
-    assert explain("--changed", "--base", "main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
+    assert explain("--changed", "--base", "main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id, "delivery-orchestration"]
     Path("unknown\nname").touch()
     assert explain("--changed")[0] == "full-fallback"
     assert explain("--changed", "--base", "missing")[0] == "git-unavailable"
@@ -109,7 +111,7 @@ def test_ambiguous_or_empty_base_never_narrows_rules(tmp_path, monkeypatch):
     Path(DELIVERY + "readiness.py").touch()
     assert explain("--changed")[0] == "git-unavailable"
     assert explain("--changed", "--base", "main")[0] == "git-unavailable"
-    assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
+    assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id, "delivery-orchestration"]
 
 
 @pytest.mark.parametrize("command", ["explain", "check"])

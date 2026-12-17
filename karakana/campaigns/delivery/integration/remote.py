@@ -23,7 +23,7 @@ query($owner:String!, $name:String!, $number:Int!, $base:String!) {
 """
 
 
-def ready(pr, plan, candidate, tree):
+def reviewed(pr, plan, candidate, tree):
     _require(pr["number"] == candidate["number"], "Unexpected PR number")
     _require(pr["commits"]["nodes"][0]["commit"]["tree"]["oid"] == tree,
              "Remote candidate tree differs from the local Git object")
@@ -42,10 +42,14 @@ def ready(pr, plan, candidate, tree):
             and row["state"] == "APPROVED" and row["commit"]
             and row["commit"]["oid"] == pr["headRefOid"] for row in pr["reviews"]["nodes"]),
             "Missing current-head human approval from the designated reviewer")
-    _require(pr["mergeable"] == "MERGEABLE" and pr["mergeStateStatus"] == "CLEAN",
-             "GitHub has not confirmed a clean merge")
     _require(all(s == "pass" for s in github.checks(pr, plan["checks"]).values()),
              "Required checks changed. Refresh before integration.")
+
+
+def ready(pr, plan, candidate, tree):
+    reviewed(pr, plan, candidate, tree)
+    _require(pr["mergeable"] == "MERGEABLE" and pr["mergeStateStatus"] == "CLEAN",
+             "GitHub has not confirmed a clean merge")
 
 
 def squash(intent):

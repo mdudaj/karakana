@@ -28,7 +28,11 @@ child()
 
 def _execute(root, action, path, binding, approval, deadline, run, actor, launcher):
     def current():
-        return (path is None or digest(load_input(path)) == binding) and os.getppid() == launcher
+        try:
+            return (path is None or digest(load_input(path)) == binding) and os.getppid() == launcher
+        except (OSError, ValueError, RecursionError):
+            # A withdrawn or unreadable plan is a stop signal, including during release teardown.
+            return False
 
     _require(os.getppid() == launcher, "Delivery launcher stopped")
 
@@ -36,6 +40,12 @@ def _execute(root, action, path, binding, approval, deadline, run, actor, launch
         return Reviews(root).claim(run, actor, guard=current)
     data = load_input(path)
     _require(digest(data) == binding, "Delivery input changed. Use the originally approved file.")
+    if action == "outcome":
+        from .orchestration import advance
+        try:
+            return advance(root, data, approval, current)
+        except Unavailable:
+            return dict(status="waiting", reason="Provider unavailable. Resume with the same approved input.")
     if action == "submit":
         return Reviews(root).submit(run, data, guard=current)
     remaining = max(0, deadline - time.monotonic())

@@ -16,10 +16,7 @@ from ..recovery import Journal, _advance
 from . import github, reviews
 
 
-def inspect(spec, now):
-    """The trusted controller issues a scoped M1 snapshot after verifying the candidate."""
-    _fields(spec, "destination snapshot")
-    dest, plan = spec["destination"], spec["snapshot"]
+def validate_destination(dest):
     _fields(dest, "repo branch base evidence reviewer title", "workers")
     _name(dest["repo"], re.compile(r"[\w-]+/[\w-][\w.-]*", re.ASCII))
     for key in ("branch", "base", "evidence"):
@@ -30,6 +27,13 @@ def inspect(spec, now):
     _name(dest["reviewer"])
     _name(dest["title"], re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.:()_-]{1,119}"))
     _require(redact_value(dest) == dest and not detect_secret_like_content(packed(dest)), "Sensitive destination")
+
+
+def inspect(spec, now):
+    """The trusted controller issues a scoped M1 snapshot after verifying the candidate."""
+    _fields(spec, "destination snapshot")
+    dest, plan = spec["destination"], spec["snapshot"]
+    validate_destination(dest)
     _require(isinstance(plan, dict), "Expected a delivery snapshot")
     evaluate(plan)
     if plan["review"] == "automated":
@@ -232,13 +236,13 @@ def _poll(journal, run, info, publish, provider, recover, guard, branch):
     else:
         _require(report["next"] == "wait", "Evidence expired or held. Inspect recovery status.")
         status = "waiting"
-    return dict(status=status, run=run, url=f"https://github.com/{dest['repo']}/pull/{pr['number']}",
+    return dict(status=status, run=run, poll=poll, url=f"https://github.com/{dest['repo']}/pull/{pr['number']}",
                 checks=checks, review=review, notice=report["notice"],
                 independent=report.get("independent"))
 
 
 def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github, clock=time.time,
-            recover=False, guard=lambda: True):
+            recover=False, guard=lambda: True, include_poll=False):
     info = inspect(spec, int(clock()))
     if not monitor and publish is None:
         _require(not watch, "Choose --monitor or --publish before watching")
@@ -258,6 +262,10 @@ def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github
                 _require(guard(), "Publication input changed")
                 journal.reserve(run, branch)
                 result = _poll(journal, run, info, publish, provider, recover, guard, branch)
+                # Controllers carry this token through any later provider reads.
+                # Keep it out of the standalone publication report.
+                if not include_poll:
+                    result.pop("poll", None)
         except github.Unavailable:
             if time.monotonic() >= deadline:
                 raise
