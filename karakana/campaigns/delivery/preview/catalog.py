@@ -1,12 +1,28 @@
 """Only reviewed Python definitions may select a Preview implementation."""
 
 from dataclasses import dataclass
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
+import sys
 from types import ModuleType
 
 from ...manifest import digest
 from . import offline, runner
+
+
+_MODULE_CODE = sys._getframe().f_code
+
+
+@lru_cache(maxsize=12)
+def _verified_source(code, source):
+    """A timestamp-valid .pyc can still represent different source bytes."""
+    try:
+        matches = code == compile(source, code.co_filename, "exec", dont_inherit=True)
+    except (ValueError, SyntaxError):
+        matches = False
+    runner.require(matches, "Preview observer source differs from executing code. Reload a clean checkout.")
+    return sha256(source).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -36,11 +52,14 @@ class Capability:
         files = {name: read(name) for name in self.products}
         if self.observer is runner:
             files.update({"invalid.csv": runner.sample(True), "corrected.csv": runner.sample(False)})
-        observers = {"controller.py", "catalog.py", "runner.py", Path(self.observer.__file__).name}
+        from . import controller
+
+        observers = {"controller.py": controller._MODULE_CODE, "catalog.py": _MODULE_CODE,
+                     "runner.py": runner._MODULE_CODE, Path(self.observer.__file__).name: self.observer._MODULE_CODE}
         product = digest({name: sha256(data).hexdigest() for name, data in files.items()})
         verifier = digest(dict(name=self.name, policy=self.policy, guidance=self.guidance,
                                journeys=self.journeys, recovery=self.recovery,
-                               sources={name: sha256(read(name)).hexdigest() for name in sorted(observers)}))
+                               sources={name: _verified_source(code, read(name)) for name, code in observers.items()}))
         return files, product, verifier
 
 

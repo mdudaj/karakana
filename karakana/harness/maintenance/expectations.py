@@ -96,5 +96,7 @@ EXPECTED = {
         "tests/test_capability_preview.py::test_wrong_observation_type_is_rejected": 1,
         "tests/test_capability_preview.py::test_dash_is_gnu_stdin_only_at_root": 1,
         "tests/test_capability_preview.py::test_withdrawal_before_repair_stops_trial": 1,
+        "tests/test_capability_preview.py::test_extra_probe_cannot_hide_other_changes": 1,
+        "tests/test_capability_preview.py::test_observer_must_match_executing_code": 2,
     }),
 }

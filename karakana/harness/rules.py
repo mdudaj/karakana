@@ -106,8 +106,9 @@ CAPABILITY = Rule(
         "missing_extra_file_check_blocks_completion", "stale_preview_is_held", "unknown_repair_is_held",
         "local_executor_and_receipt_ownership", "unsupported_capability_options_never_start",
         "wrong_observation_type_is_rejected", "dash_is_gnu_stdin_only_at_root", "withdrawal_before_repair_stops_trial",
+        "extra_probe_cannot_hide_other_changes", "observer_must_match_executing_code",
     )),
-    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1),
+    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
 

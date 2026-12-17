@@ -8,6 +8,9 @@ import sys
 
 from .runner import require
 
+_MODULE_CODE = sys._getframe().f_code
+
+
 GNU = "/usr/bin/sha256sum"
 SAMPLE = {"brief final.txt": b"approved\n", "nested/-": bytes(range(256)), "café": b"", ".note": b"private"}
 # Simulate loss after a successful create. The worker exits before returning a receipt.
@@ -95,7 +98,9 @@ def exercise(root, files, context, *, check):
     with extra.open("xb") as stream:
         stream.write(b"unlisted")
     detect("extra", extra.name)
+    require(_regular(extra) and extra.read_bytes() == b"unlisted", "Unexpected recipient change")
     extra.unlink()
+    require(_reference(recipient) == trusted, "Unexpected recipient change")
     missing = recipient / "café"
     missing.unlink()
     detect("missing", missing.name)

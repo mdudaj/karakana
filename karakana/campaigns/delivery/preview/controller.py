@@ -1,8 +1,9 @@
 """Execute two isolated capability trials using the M1 contract and M2 journal."""
 
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 import json
+from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
@@ -12,6 +13,9 @@ from ..recovery import Journal
 from ..selection import context_report
 from . import runner
 from .catalog import CAPABILITIES, ROSTER
+
+_MODULE_CODE = sys._getframe().f_code
+
 
 # Existing integration, release and proposal consumers use the roster contract.
 GUIDANCE, JOURNEYS = ROSTER.guidance, ROSTER.journeys

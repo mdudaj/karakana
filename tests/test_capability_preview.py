@@ -190,3 +190,38 @@ def test_withdrawal_before_repair_stops_trial(tmp_path, monkeypatch):
         controller.run_preview(tmp_path, "sequential", capability=OFFLINE)
     report = journal.resume(runs[0])
     assert report["holds"]["all"] == "revoked" and not report["notice"] and not report["outstanding"]
+
+
+def test_extra_probe_cannot_hide_other_changes(tmp_path):
+    files, _, _ = catalog.OFFLINE.inputs(tmp_path)
+    files["seal.py"] = files["seal.py"].replace(
+        b"if missing or extra or changed:",
+        b'if extra:\n                (root / "caf\\u00e9").write_bytes(b"unexpected")\n'
+        b'            if missing or extra or changed:')
+    with pytest.raises(runner.PreviewError, match="Unexpected recipient change"):
+        offline.exercise(tmp_path, files, {"policy": "", "transfer": ""}, check=lambda: None)
+
+
+@pytest.mark.parametrize("cache", ["loaded", "bytecode"])
+def test_observer_must_match_executing_code(checkout, cache):
+    import os
+
+    path = checkout / PREVIEW / "offline.py"
+    original = path.read_bytes()
+    changed = original.replace(b'"transfer" in context', b'"required" in context')
+    assert changed != original and len(changed) == len(original)
+    env = {"PYTHONPATH": str(checkout)}
+    preload = "from karakana.campaigns.delivery.preview import controller\n"
+    if cache == "bytecode":
+        subprocess.run([sys.executable, "-c", preload], cwd=checkout, env=env, timeout=15, check=True)
+        stamp = path.stat().st_mtime_ns
+        path.write_bytes(changed)
+        os.utime(path, ns=(stamp, stamp))
+    else:
+        preload += f"from pathlib import Path\nPath({str(path)!r}).write_bytes({changed!r})\n"
+    result = subprocess.run([sys.executable, "-c", preload + """
+from pathlib import Path
+controller.run_preview(Path.cwd(), capability='offline-handoff')
+"""], cwd=checkout, env=env, timeout=25, capture_output=True)
+    assert result.returncode != 0 and b"observer source" in result.stderr
+    assert not (checkout / ".karakana/delivery/state.sqlite3").exists()
