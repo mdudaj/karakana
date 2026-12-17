@@ -89,17 +89,23 @@ def inspect(root, plan):
     return dict(status="local", mode=mode, approval=digest(scope), **scope)
 
 
+def _read(db, name, approval, now):
+    row = db.execute("SELECT state,stamp FROM outcomes WHERE name=?", (name,)).fetchone()
+    if row:
+        state = json.loads(row[0])
+        _require(row[1] == digest([name, state]) and state["approval"] == approval
+                 and state["admitted"] <= now, "Outcome changed. Inspect the original plan and journal.")
+        return state
+
+
 def _checkpoint(store, info, previous=None, **updates):
     """One immutable admission and monotonic phase records, under the outcome lock."""
     plan, approval = info["plan"], info["approval"]
     name = plan["outcome"]
     with store.transaction() as (db, now):
         db.execute("CREATE TABLE IF NOT EXISTS outcomes (name TEXT PRIMARY KEY, state TEXT, stamp TEXT)")
-        row = db.execute("SELECT state,stamp FROM outcomes WHERE name=?", (name,)).fetchone()
-        if row:
-            state = json.loads(row[0])
-            _require(row[1] == digest([name, state]) and state["approval"] == approval
-                     and state["admitted"] <= now, "Outcome changed. Inspect the original plan and journal.")
+        state = _read(db, name, approval, now)
+        if state:
             if previous is None:
                 return state
             _require(state == previous and not state.keys() & updates.keys(), "Outcome progress changed")
@@ -133,35 +139,68 @@ def _preview(root, info, state, guard):
     return trials
 
 
-def _evidence(store, spec):
-    """Recheck the original Preview at handoff time, including later controls.
+def _verified_trial(db, run, at, notice=None):
+    row = db.execute("SELECT state,notice FROM runs WHERE id=?", (run,)).fetchone()
+    _require(row, "Missing Preview record")
+    state = json.loads(row["state"])
+    plan = state["plan"]
+    plan["now"] = at
+    status = evaluate(plan) | dict(run=run)
+    _require(status["ready_to_finish"] and not status["checkpoints"]
+             and consistent(db, run, state, status)
+             and row["notice"] == operation_id(run, status["binding"], "complete")
+             and (notice is None or notice == row["notice"]), "Preview authority or evidence changed")
+    return plan["valid_until"]
 
-    A publication has its own lifetime. Use a read-only connection because
-    integration also calls this guard while holding a write transaction.
-    """
+
+def _published(db, spec, now, *, required=False):
     snapshot = spec["snapshot"]
     run = snapshot["target"]["outcome"].removeprefix("roster-")
+    _verified_trial(db, run, snapshot["now"])
+    publication = digest([snapshot["target"]["project"], snapshot["target"]["outcome"]])[:24]
+    if required or db.execute("SELECT 1 FROM runs WHERE id=?", (publication,)).fetchone():
+        saved = load(db, publication, now)
+        live = saved["plan"]
+        _require(saved.get("publication") and live["target"] == snapshot["target"]
+                 and {"monitor", "recovery"} <= set(live["ready"]) and not evaluate(live)["holds"],
+                 "Publication authority changed")
+        return saved
+
+
+def _evidence(store, spec):
+    """Integration also checks this guard inside a write transaction."""
     with closing(sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True, factory=_Connection)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
-        row = db.execute("SELECT state,notice FROM runs WHERE id=?", (run,)).fetchone()
-        _require(row, "Missing Preview record")
-        state = json.loads(row["state"])
-        plan = state["plan"]
-        plan["now"] = snapshot["now"]
-        status = evaluate(plan) | dict(run=run)
-        _require(status["ready_to_finish"] and not status["checkpoints"]
-                 and consistent(db, run, state, status)
-                 and row["notice"] == operation_id(run, status["binding"], "complete"),
-                 "Preview authority or evidence changed")
-        publication = digest([snapshot["target"]["project"], snapshot["target"]["outcome"]])[:24]
-        if db.execute("SELECT 1 FROM runs WHERE id=?", (publication,)).fetchone():
-            db.checked, db.protected = {}, True
-            saved = load(db, publication, int(time.time()))
-            live = saved["plan"]
-            _require(saved.get("publication") and live["target"] == snapshot["target"]
-                     and {"monitor", "recovery"} <= set(live["ready"]) and not evaluate(live)["holds"],
-                     "Publication authority changed")
+        db.checked, db.protected = {}, True
+        _published(db, spec, int(time.time()))
+
+
+def _complete(store, info, result, current):
+    """Serialize the last authority check and notice with journal controls, even on replay."""
+    plan = info["plan"]
+    name, until = plan["outcome"], plan["valid_until"]
+    notice = digest([info["approval"], result.pop("receipt")])
+    with store.transaction() as (db, now):
+        state = _read(db, name, info["approval"], now)
+        _require(state and state.get("notice", notice) == notice, "Completion receipt changed")
+        if plan["mode"] == "preview":
+            for trial in result["previews"].values():
+                expires = _verified_trial(db, trial["run"], now, trial["notice"])
+                until = min(until, expires)
+        else:
+            spec = state["spec"]
+            saved = _published(db, spec, now, required=True)
+            until = min(until, spec["snapshot"]["valid_until"])
+            if plan["mode"] == "pull-request":
+                _require(saved["pr_confirmed"] and saved["poll"] == result.pop("poll")
+                         and evaluate(saved["plan"])["ready_to_finish"], "PR refresh superseded completion")
+                until = min(until, *(e["until"] for e in saved["plan"]["events"]))
+        if "notice" not in state:
+            state["notice"] = notice
+            db.execute("UPDATE outcomes SET state=?, stamp=? WHERE name=?", (packed(state), digest([name, state]), name))
+        _require(current() and time.time() < until, "Delivery expired or stopped before completion")
+    result["notice"] = notice
 
 
 def _publication(root, info, state, store, current):
@@ -201,7 +240,7 @@ def _publication(root, info, state, store, current):
         remote.reviewed(pr, plan, candidate, info["tree"])
         if plan["mode"] == "pull-request":
             _require(guard(), "Delivery stopped at review gate")
-            return result | dict(receipt=report["notice"])
+            return result | dict(receipt=report["notice"], poll=publication["poll"])
         integration = dict(mode="integrate", group=plan["outcome"], repo=dest["repo"], base=dest["base"],
                            start=plan["base"], branches=[dest["branch"]], review=plan["review"],
                            checks=plan["checks"], grant="squash", valid_until=spec["snapshot"]["valid_until"],
@@ -262,10 +301,5 @@ def advance(root, plan, approval, current):
             result = _publication(root, info, state, store, guard)
         _require(guard(), "Delivery stopped or inputs changed")
         if result["status"] == "complete":
-            notice = digest([approval, result.pop("receipt")])
-            state = _checkpoint(store, info)
-            if "notice" not in state:
-                state = _checkpoint(store, info, state, notice=notice)
-            _require(state["notice"] == notice, "Completion receipt changed")
-            result.update(notice=notice)
+            _complete(store, info, result, current)
         return dict(mode=mode, outcome=plan["outcome"], **result)

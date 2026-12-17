@@ -55,6 +55,9 @@ continuation. No restart extends a grant.
 The controller rechecks the plan, launcher and deadline after Git and journal
 reads before each remote write. A withdrawn release records a terminal stop.
 Replaying a qualified receipt within the grant needs no new observation window.
+The publisher and squash controller share the same branch lock through the
+last remote check and squash dispatch. Notice creation and replay verify the
+current stage grants in the same transaction as the completion record.
 
 ### Publish a prepared roster branch
 

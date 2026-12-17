@@ -281,3 +281,81 @@ def test_publication_revoked_after_intent(candidate, monkeypatch):
     with pytest.raises(ValueError, match="Publication authority changed"):
         orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
     assert not Path("writes").exists()
+
+
+@pytest.mark.parametrize("mode", ["preview", "pull-request", "integrate"])
+def test_final_withdrawal(candidate, monkeypatch, mode):
+    candidate["mode"] = mode
+    if mode == "preview":
+        candidate = dict(preview(), capabilities=["roster"])
+    elif mode == "pull-request":
+        candidate["grants"].remove("merge")
+    approval = inspect(candidate)["approval"]
+    if mode == "preview":
+        run = apply(approval)["previews"]["roster"]["run"]
+    else:
+        run = apply(approval, 3)["run"]
+        submit(run, "reader")
+    original = orchestration._complete
+
+    def withdraw(store, *args):
+        Journal(Path.cwd()).control(run, 1, dict(state="revoked", reason="withdrawn"))
+        return original(store, *args)
+
+    monkeypatch.setattr(orchestration, "_complete", withdraw)
+    with pytest.raises(ValueError, match="authority"):
+        orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
+
+
+@pytest.mark.parametrize("mode", ["pull-request", "integrate"])
+def test_concurrent_refresh(candidate, monkeypatch, mode):
+    candidate["mode"] = mode
+    if mode == "pull-request":
+        candidate["grants"].remove("merge")
+    approval = inspect(candidate)["approval"]
+    submit(apply(approval, 3)["run"], "reader")
+    original = orchestration._evidence
+    refreshed = []
+
+    def refresh(store, spec):
+        with sqlite3.connect(store.path) as db:
+            intent = db.execute("SELECT 1 FROM history WHERE action='integration'").fetchone()
+        if intent and not refreshed:
+            refreshed.append(True)
+            orchestration.deliver(Path.cwd(), spec, monitor=True)
+        return original(store, spec)
+
+    original_complete = orchestration._complete
+
+    def regress(store, info, result, current):
+        with sqlite3.connect(store.path) as db:
+            spec = json.loads(db.execute("SELECT state FROM outcomes").fetchone()[0])["spec"]
+        path = Path("provider")
+        pr = json.loads(path.read_text())
+        rollup = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+        rollup["contexts"]["nodes"][0]["conclusion"] = "FAILURE"
+        path.write_text(json.dumps(pr))
+        assert orchestration.deliver(Path.cwd(), spec, monitor=True)["status"] == "repair"
+        refreshed.append(True)
+        return original_complete(store, info, result, current)
+
+    monkeypatch.setattr(orchestration, "_evidence", refresh)
+    monkeypatch.setattr(orchestration, "_complete", regress)
+    with pytest.raises(ValueError, match="publisher is active|superseded completion"):
+        orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
+    assert refreshed and Path("writes").read_text().splitlines() == ["create"]
+
+
+def test_ci_expiry_during_dispatch(host):
+    host.publish()
+    visits = []
+
+    def advance_clock():
+        visits.append(host.now)
+        if len(visits) == 3:
+            host.now += 121
+        return True
+
+    with pytest.raises(ValueError, match="evidence expired after intent"):
+        host.apply(guard=advance_clock)
+    assert not host.writes

@@ -182,5 +182,8 @@ EXPECTED = {
         "tests/test_delivery_run.py::test_withdrawal_during_final_read": 2,
         "tests/test_delivery_run.py::test_release_withdrawal_is_terminal": 1,
         "tests/test_delivery_run.py::test_publication_revoked_after_intent": 1,
+        "tests/test_delivery_run.py::test_final_withdrawal": 3,
+        "tests/test_delivery_run.py::test_concurrent_refresh": 2,
+        "tests/test_delivery_run.py::test_ci_expiry_during_dispatch": 1,
     }),
 }
