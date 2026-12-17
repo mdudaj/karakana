@@ -159,8 +159,9 @@ OUTCOME = Rule(
     tuple(OUTCOME_TESTS + "::test_" + name for name in (
         "live_handoff", "pr_stops_after_review", "human_gate", "invalid_scope", "explore",
         "qualification", "ci_and_preview_withdrawal", "expired_or_replaced_plan",
+        "withdrawal_during_final_read", "release_withdrawal_is_terminal", "publication_revoked_after_intent",
     )),
-    (1, 1, 1, 7, 1, 1, 1, 1),
+    (1, 1, 1, 7, 1, 1, 1, 1, 2, 1, 1),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION, OUTCOME)
 

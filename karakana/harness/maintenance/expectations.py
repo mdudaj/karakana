@@ -179,5 +179,8 @@ EXPECTED = {
         "tests/test_delivery_run.py::test_qualification": 1,
         "tests/test_delivery_run.py::test_ci_and_preview_withdrawal": 1,
         "tests/test_delivery_run.py::test_expired_or_replaced_plan": 1,
+        "tests/test_delivery_run.py::test_withdrawal_during_final_read": 2,
+        "tests/test_delivery_run.py::test_release_withdrawal_is_terminal": 1,
+        "tests/test_delivery_run.py::test_publication_revoked_after_intent": 1,
     }),
 }

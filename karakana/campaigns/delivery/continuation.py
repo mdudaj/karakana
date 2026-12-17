@@ -28,7 +28,11 @@ child()
 
 def _execute(root, action, path, binding, approval, deadline, run, actor, launcher):
     def current():
-        return (path is None or digest(load_input(path)) == binding) and os.getppid() == launcher
+        try:
+            return (path is None or digest(load_input(path)) == binding) and os.getppid() == launcher
+        except (OSError, ValueError, RecursionError):
+            # A withdrawn or unreadable plan is a stop signal, including during release teardown.
+            return False
 
     _require(os.getppid() == launcher, "Delivery launcher stopped")
 

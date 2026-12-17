@@ -52,6 +52,9 @@ The local grant must cover the original five-minute Preview window.
 Publication captures the verified evidence at handoff and lasts at most
 one hour, capped by the plan expiry. Withdrawal or damaged evidence stops
 continuation. No restart extends a grant.
+The controller rechecks the plan, launcher and deadline after Git and journal
+reads before each remote write. A withdrawn release records a terminal stop.
+Replaying a qualified receipt within the grant needs no new observation window.
 
 ### Publish a prepared roster branch
 

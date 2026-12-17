@@ -169,10 +169,13 @@ def test_explore(tmp_path, monkeypatch, snapshot):
     assert not Path(".karakana").exists()
 
 
-def test_qualification(host, exercise):
+def test_qualification(host, exercise, monkeypatch):
     approval = orchestration.inspect(host.root, exercise)["approval"]
     result = orchestration.advance(host.root, exercise, approval, lambda: True)
     assert result["status"] == "qualified" and result["notice"]
+    controller = orchestration.release
+    monkeypatch.setattr(time, "time", lambda: exercise["valid_until"] - 1)
+    monkeypatch.setattr(orchestration, "release", lambda *a, **kw: controller(*a, **kw, clock=time.time))
     assert result == orchestration.advance(host.root, exercise, approval, lambda: True)
 
 
@@ -207,3 +210,74 @@ def test_expired_or_replaced_plan(tmp_path, monkeypatch):
     assert "exact approved" in apply(approval, 2)
     assert "expired" in apply(expired["approval"], 2)
     assert not Path(".karakana").exists()
+
+
+@pytest.mark.parametrize("effect", ["create", "squash"])
+def test_withdrawal_during_final_read(candidate, monkeypatch, effect):
+    approval = inspect(candidate)["approval"]
+    if effect == "squash":
+        submit(apply(approval, 3)["run"], "reader")
+    original = orchestration._evidence
+    path = Path("outcome")
+
+    def withdraw(store, spec):
+        original(store, spec)
+        with sqlite3.connect(store.path) as db:
+            if effect == "create":
+                pending = db.execute("SELECT 1 FROM attempts WHERE name='pr' AND phase='started'")
+            else:
+                pending = db.execute("SELECT 1 FROM history WHERE action='integration'")
+            if pending.fetchone():
+                path.unlink()
+
+    monkeypatch.setattr(orchestration, "_evidence", withdraw)
+    with pytest.raises(ValueError, match="launcher stopped"):
+        orchestration.advance(Path.cwd(), candidate, approval, path.exists)
+    assert not path.exists()
+    assert (Path("writes").read_text().splitlines() if Path("writes").exists() else []) == (
+        ["create"] if effect == "squash" else [])
+
+
+def test_release_withdrawal_is_terminal(host, exercise, monkeypatch):
+    from karakana.campaigns.delivery.continuation import _execute
+    from karakana.campaigns.manifest import digest
+    import os
+
+    approval = orchestration.inspect(host.root, exercise)["approval"]
+    path = host.root / "release.json"
+    original = runner.inspect_database
+    visits = []
+
+    def withdraw(root, expected):
+        visits.append(root.name)
+        path.unlink(missing_ok=True)
+        return original(root, expected)
+
+    def invoke():
+        path.write_text(json.dumps(exercise))
+        return _execute(host.root, "outcome", path, digest(exercise), approval, 0, None, None, os.getppid())
+
+    monkeypatch.setattr(runner, "inspect_database", withdraw)
+    stopped = invoke()
+    assert stopped["status"] == "stopped" and stopped["stage"] == "authority"
+    assert invoke() == stopped and set(visits) == {"baseline"}
+
+
+def test_publication_revoked_after_intent(candidate, monkeypatch):
+    approval = inspect(candidate)["approval"]
+    original = orchestration.inspect
+    journal = Journal(Path.cwd())
+
+    def withdraw(root, plan):
+        info = original(root, plan)
+        if journal.path.exists():
+            with sqlite3.connect(journal.path) as db:
+                row = db.execute("SELECT run FROM attempts WHERE name='pr' AND phase='started'").fetchone()
+            if row:
+                journal.control(row[0], 1, dict(state="revoked", reason="withdrawn"))
+        return info
+
+    monkeypatch.setattr(orchestration, "inspect", withdraw)
+    with pytest.raises(ValueError, match="Publication authority changed"):
+        orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
+    assert not Path("writes").exists()

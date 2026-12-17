@@ -12,7 +12,7 @@ from ..supervisor import _lock
 from .contract import STRATEGIES, _fields, _name, _names, _number, _require
 from .integration import remote, roster
 from .integration.controller import integrate
-from .journal import Storage, load, operation_id
+from .journal import Storage, _Connection, load, operation_id
 from .preview import supervisor
 from .preview.catalog import CAPABILITIES, ROSTER
 from .preview.controller import _plan
@@ -141,7 +141,7 @@ def _evidence(store, spec):
     """
     snapshot = spec["snapshot"]
     run = snapshot["target"]["outcome"].removeprefix("roster-")
-    with closing(sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True)) as db:
+    with closing(sqlite3.connect(store.path.as_uri() + "?mode=ro", uri=True, factory=_Connection)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
         row = db.execute("SELECT state,notice FROM runs WHERE id=?", (run,)).fetchone()
@@ -154,7 +154,14 @@ def _evidence(store, spec):
                  and consistent(db, run, state, status)
                  and row["notice"] == operation_id(run, status["binding"], "complete"),
                  "Preview authority or evidence changed")
-    return True
+        publication = digest([snapshot["target"]["project"], snapshot["target"]["outcome"]])[:24]
+        if db.execute("SELECT 1 FROM runs WHERE id=?", (publication,)).fetchone():
+            db.checked, db.protected = {}, True
+            saved = load(db, publication, int(time.time()))
+            live = saved["plan"]
+            _require(saved.get("publication") and live["target"] == snapshot["target"]
+                     and {"monitor", "recovery"} <= set(live["ready"]) and not evaluate(live)["holds"],
+                     "Publication authority changed")
 
 
 def _publication(root, info, state, store, current):
@@ -168,7 +175,7 @@ def _publication(root, info, state, store, current):
     spec = state["spec"]
 
     def guard():
-        return current() and _evidence(store, spec)
+        return current(spec)
 
     _require(guard(), "Delivery stopped before publication")
     if "integration" not in state:
@@ -188,6 +195,7 @@ def _publication(root, info, state, store, current):
         with store.transaction() as (db, now):
             publication = load(db, report["run"], now)
             _require(publication["remote_pr"] == github.identity(pr) and publication["pr_confirmed"]
+                     and {"monitor", "recovery"} <= set(publication["plan"]["ready"])
                      and evaluate(publication["plan"])["ready_to_finish"], "Publication changed at review gate")
         candidate = dict(number=pr["number"], spec=spec)
         remote.reviewed(pr, plan, candidate, info["tree"])
@@ -202,12 +210,23 @@ def _publication(root, info, state, store, current):
     # A pending squash can already have closed the PR. Reconcile before any open-PR query.
     integration = state["integration"]
     result = integrate(root, integration, apply=digest(integration), guard=guard)
+    _require(guard(), "Delivery stopped at integration gate")
     if "notice" in result:
         result["receipt"] = result.pop("notice")
     return result
 
 
 def advance(root, plan, approval, current):
+    if isinstance(plan, dict) and plan.get("mode") == "release":
+        # The release controller validates builds and the exact digest. Only a
+        # new exercise needs enough remaining time for the observation window.
+        _number(plan["valid_until"], "expiry")
+        _require(approval and current() and time.time() < plan["valid_until"], "Missing or expired release grant")
+        result = release(root, plan, apply=approval, guard=current)
+        _require(result["status"] != "qualified" or (current() and time.time() < plan["valid_until"]),
+                 "Release grant changed before completion")
+        return dict(mode="release", **result) | (dict(notice=digest(result)) if result["status"] == "qualified" else {})
+
     info = inspect(root, plan)
     _require(approval == info["approval"] and current(), "Use the exact approved outcome digest")
     mode = info["mode"]
@@ -216,15 +235,21 @@ def advance(root, plan, approval, current):
         if not report["ready_to_finish"]:
             return dict(mode=mode, status="hold", next=report["next"], wake_on=report["wake_on"])
         return dict(mode=mode, status="complete", notice=digest([approval, report["binding"]]), proof=report["proof"])
-    if mode == "release":
-        result = release(root, plan, apply=approval, guard=current)
-        return dict(mode=mode, **result) | (dict(notice=digest(result)) if result["status"] == "qualified" else {})
 
-    def guard():
-        return current() and time.time() < plan["valid_until"] and inspect(root, plan)["approval"] == approval
+    store = Storage(root)
+
+    def guard(spec=None):
+        # Git and journal reads may block. Recheck the launcher, plan and
+        # applicable deadline last, including after committed remote intent.
+        if not current() or inspect(root, plan)["approval"] != approval:
+            return False
+        until = plan["valid_until"]
+        if spec is not None:
+            _evidence(store, spec)
+            until = min(until, spec["snapshot"]["valid_until"])
+        return current() and time.time() < until
 
     _require(guard(), "Delivery expired or inputs changed")
-    store = Storage(root)
     with store.transaction(create=True):
         pass
     with _lock(store.path.parent / ("outcome-" + digest(plan["outcome"]) + ".lock")) as lock:
