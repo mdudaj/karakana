@@ -6,6 +6,7 @@ from pathlib import Path
 import typer
 
 from .inputs import load_input
+from .integration.commands import integration
 from .preview.commands import preview
 from .proposals import app as proposal_app
 from .pull_request.commands import pr
@@ -18,6 +19,7 @@ app.add_typer(recovery_app, name="recovery")
 app.add_typer(proposal_app, name="proposal")
 app.command("preview")(preview)
 app.command("pr")(pr)
+app.command("integrate")(integration)
 app.add_typer(review_app, name="review")
 
 
