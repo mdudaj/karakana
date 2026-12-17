@@ -1,4 +1,4 @@
-"""M1 read-only reports and a separate opt-in M2 command group."""
+"""Delivery projections, recovery, disposable Preview and opt-in publication."""
 
 import json
 from pathlib import Path
@@ -7,12 +7,16 @@ import typer
 
 from .inputs import load_input
 from .preview.commands import preview
+from .proposals import app as proposal_app
+from .pull_request.commands import pr
 from .readiness import evaluate, replay
 from .recovery_commands import app as recovery_app
 
-app = typer.Typer(help="Inspect delivery, recover local work or run a disposable Preview.", no_args_is_help=True)
+app = typer.Typer(help="Check readiness, recover work, verify a Preview or publish a pull request.", no_args_is_help=True)
 app.add_typer(recovery_app, name="recovery")
+app.add_typer(proposal_app, name="proposal")
 app.command("preview")(preview)
+app.command("pr")(pr)
 
 
 def _text(report):
