@@ -32,6 +32,8 @@ The current implementation covers the local Karakana harness through evaluation 
 ```bash
 karakana --help
 karakana version
+karakana delivery preview
+karakana delivery preview --serve
 karakana memory list-projects
 karakana memory validate --project karakana
 karakana memory show --project karakana
@@ -87,6 +89,7 @@ See:
 - [Backlog campaign simulator](docs/backlog-campaigns.md)
 - [Read-only delivery readiness and Adaptive scheduling](docs/delivery-readiness.md)
 - [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
+- [Run a disposable roster Preview](docs/delivery/2026-12-17-m3-preview.md)
 - `docs/skill-vs-tool-policy.md`
 
 ## Repository Layout

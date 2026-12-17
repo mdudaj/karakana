@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roster · Karakana</title>
+<style>
+:root{--ink:#102f35;--muted:#50676d;--accent:#006b5b;--line:#d4dfdf;--mint:#dbf5e9;--surface:white;--radius:18px}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f6;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:#10333a;color:white}
+.bar,main{max-width:1100px;margin:auto;padding:0 28px}
+.bar,.brand,.row,nav,.title{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.bar{min-height:76px;flex-wrap:wrap;padding-block:14px}
+.brand{font-size:21px;font-weight:720;letter-spacing:-.6px;gap:10px}
+.brand small{font-size:12px;color:#c0e7df;font-weight:540;letter-spacing:0;border-left:1px solid #58817d;padding-left:12px}
+nav{gap:3px}
+nav a{padding:11px 15px;border-radius:10px;text-decoration:none;color:#e1edec;font-weight:550;font-size:14px}
+nav a:hover{background:#295056}
+nav a[aria-current]{background:var(--mint);color:#004f45}
+main{padding-block:46px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(34px,5vw,46px);letter-spacing:-1.8px;line-height:1.2}
+h2{font-size:21px;letter-spacing:-.55px}
+p,small{color:var(--muted)}
+.title{margin-bottom:28px;align-items:flex-end}
+.title p{margin-top:8px}
+.count{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted);flex-shrink:0}
+.count strong{font-size:36px;color:var(--accent);font-variant-numeric:tabular-nums}
+section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:28px;margin-bottom:22px}
+.import{display:grid;grid-template-columns:1.55fr 1fr;padding:0;overflow:hidden}
+form,aside{padding:30px}
+aside{background:#e4f2ef;border-left:1px solid #cfe3de}
+label{font-weight:650;display:block;margin:19px 0 4px;font-size:14px}
+small{font-size:14px}
+input,button{font:inherit}
+input{display:block;width:100%;margin:12px 0 18px;font-size:14px;color:var(--muted);padding:12px;border:1px dashed #8caaa7;border-radius:10px}
+button,::file-selector-button{border:0;font-weight:640;border-radius:8px;cursor:pointer}
+::file-selector-button{background:#e7eeee;color:var(--ink);margin-right:12px;padding:13px 16px}
+button{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px 22px;color:white;background:var(--accent)}
+button:hover{background:#005447}
+button:disabled{opacity:.65}
+aside p{font-size:15px;margin:9px 0 17px}
+aside a{display:flex;align-items:center;gap:12px;padding:13px 0;color:#005b50;text-underline-offset:4px;font-weight:620;font-size:15px}
+aside a+a{border-top:1px solid #c2dbd6}
+svg{flex-shrink:0;vertical-align:middle}
+:focus-visible,#message:focus{outline:3px solid #b46b00;outline-offset:4px}
+nav a:focus-visible{outline-color:#ffc771}
+#message:not(:empty){margin:0 0 22px;padding:16px 22px;border-radius:12px;font-weight:560;color:#064c40;background:var(--mint)}
+#message.error:not(:empty){color:#862819;background:#ffebe6}
+.empty{text-align:center;border-top:1px solid var(--line);padding:24px 0 4px;margin-top:18px;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-top:18px;text-align:left;font-size:15px}
+th{color:var(--muted);font-size:13px;background:#f3f6f6}
+th,td{padding:12px 16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td:first-child{font-family:ui-monospace,monospace;color:var(--accent);width:18%}
+.row{flex-wrap:wrap}
+#audit{font-size:14px;color:var(--accent);font-weight:600}
+footer{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:760px){
+.bar,main{padding-inline:18px}.bar{justify-content:center}main{padding-block:28px}
+.title{align-items:start;flex-direction:column;gap:6px}.count strong{font-size:26px}
+.import{grid-template-columns:minmax(0,1fr)}form,aside,section{padding:20px}
+aside{border:0;border-top:1px solid #cfe3de}button{width:100%}
+nav a{padding:12px 9px;font-size:13px}th,td{font-size:14px;padding:10px 6px}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<div class="brand">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="#8de5ca"><path d="M2 3h7v26H2zM13 16 22 3h8l-9 13 9 13h-8z"/></svg>
+Karakana <small>Local preview</small>
+</div>
+<nav aria-label="Preview as">
+<a data-role="coordinator" href="http://127.0.0.1:@coordinator-port@/">Coordinator</a>
+<a data-role="reviewer" href="http://127.0.0.1:@reviewer-port@/">Reviewer</a>
+<a data-role="viewer" href="http://127.0.0.1:@viewer-port@/">Viewer</a>
+</nav></div></header>
+<main>
+<div class="title"><div><h1>Team roster</h1><p id="intro"></p></div>
+<div class="count"><strong id="count">–</strong> people saved</div></div>
+<div id="message" role="status" tabindex="-1"></div>
+<section class="import" id="import" hidden>
+<form>
+<h2>Import roster</h2>
+<label for="file">Roster CSV</label>
+<small id="hint">Use sample data only. Up to 100 people and 64 KB.</small>
+<input id="file" type="file" required accept=".csv,text/csv" aria-describedby="hint">
+<button type="submit"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2" fill="none"><path d="M10 13V2m-5 5 5-5 5 5M2 12v5h16v-5"/></svg>Import roster</button>
+</form>
+<aside>
+<h2>Try the sample files</h2>
+<p>Start with the missing team, then use the corrected file to save all 11 people.</p>
+<a download href="/invalid.csv"><span aria-hidden="true">↓</span>CSV with a missing team</a>
+<a download href="/corrected.csv"><span aria-hidden="true">↓</span>Corrected CSV</a>
+</aside></section>
+<section id="list" hidden>
+<div class="row"><h2 id="heading">Saved people</h2><span id="audit"></span></div>
+<p class="empty" id="empty"></p>
+<table aria-labelledby="heading" hidden>
+<thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Team</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+<footer>This local session uses disposable data. Closing the preview server removes the roster.</footer>
+</main>
+<script>
+const role = '@role@', el = id => document.getElementById(id);
+document.querySelector('[data-role="'+role+'"]').setAttribute('aria-current','page');
+el('intro').textContent = {
+ coordinator:'Import a CSV file and check the saved records.',
+ reviewer:'Review the saved roster and import history. You have read-only access.',
+ viewer:'You can see the saved total. Only the coordinator can import a roster.'
+}[role];
+if(role!=='coordinator') el('import').remove();
+function notify(message, error=false) {
+ const box=el('message');
+ box.classList.toggle('error',error);
+ box.textContent=message;
+ box.focus();
+}
+async function refresh() {
+ const response=await fetch('/roster');
+ if(!response.ok) throw Error();
+ const data=await response.json();
+ el('count').textContent=data.count;
+ if(role==='viewer') return;
+ el('list').hidden=false;
+ if(role==='coordinator') el('import').hidden=Boolean(data.count);
+ el('empty').hidden=Boolean(data.count);
+ el('empty').textContent=role==='coordinator'?'No people saved yet. Choose a CSV file to get started.':'No roster yet. Refresh after the coordinator imports a file.';
+ const table=document.querySelector('table'), body=table.querySelector('tbody');
+ table.hidden=!data.count;
+ body.replaceChildren();
+ for(const person of data.people) {
+  const row=body.insertRow();
+  for(const field of person) row.insertCell().textContent=field;
+ }
+ if(data.count) el('audit').textContent=data.audit.length+' import by '+data.audit[0][0];
+}
+if(role==='coordinator') {
+ let key;
+ el('file').onchange=()=>{key=crypto.randomUUID();el('message').textContent='';};
+ document.querySelector('form').onsubmit=async e=>{
+  e.preventDefault();
+  const file=el('file'), button=e.target.querySelector('button');
+  button.disabled=file.disabled=true;
+  try {
+   const response=await fetch('/imports',{method:'POST',headers:{'Content-Type':'text/csv','Idempotency-Key':key},body:file.files[0]});
+   const result=await response.json();
+   if(!response.ok) {notify(result.error,true);return;}
+   await refresh();
+   notify('Saved '+result.count+' people. Open Reviewer to check the roster.');
+  } catch {notify('Could not confirm the import. Retry the same file or refresh to check the saved total.',true);}
+  finally {button.disabled=file.disabled=false;}
+ };
+}
+refresh().catch(()=>notify('The roster could not load. Refresh to try again.',true));
+</script>
+</body></html>

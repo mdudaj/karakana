@@ -6,11 +6,13 @@ from pathlib import Path
 import typer
 
 from .inputs import load_input
+from .preview.commands import preview
 from .readiness import evaluate, replay
 from .recovery_commands import app as recovery_app
 
-app = typer.Typer(help="Inspect delivery snapshots or manage a local recovery journal.", no_args_is_help=True)
+app = typer.Typer(help="Inspect delivery, recover local work or run a disposable Preview.", no_args_is_help=True)
 app.add_typer(recovery_app, name="recovery")
+app.command("preview")(preview)
 
 
 def _text(report):

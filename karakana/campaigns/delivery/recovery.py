@@ -268,6 +268,22 @@ class Journal(Storage):
             return _advance(db, run, state)
 
 
+    def fail_local_preview(self, run, attempt, reason):
+        """Close a failed, fully stopped local test. Never release an uncertain remote effect."""
+        _name(reason)
+        with self.transaction() as (db, now):
+            expire(db, now)
+            state = load(db, run, now)
+            plan = state["plan"]
+            row = _attempt(db, run, attempt)
+            task = _task(plan, row["name"])
+            _require(row["phase"] == "started" and plan["target"]["mode"] == "preview"
+                     and task and task["location"] == "local", "Expected a current local preview attempt")
+            _append(plan, row["name"], reason, status="fail", value=False)
+            db.execute("UPDATE attempts SET phase='failed',receipt=? WHERE attempt=?", (reason, attempt))
+            log(db, run, now, "failed", attempt=attempt, operation=row["operation"], reason=reason)
+            return _advance(db, run, state)
+
     def finish(self, run, attempt, source):
         return self._settle(run, attempt, "confirmed", source, lookup=False)
 
