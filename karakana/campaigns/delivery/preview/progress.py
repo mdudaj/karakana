@@ -41,6 +41,7 @@ def _observations_match(db, run, plan, observations):
 def _intact_history(db, run, binding, saved, plan):
     """Refuse to reclaim any reservation if durable intent and live rows disagree."""
     phases, verified, completions, observations = {}, {}, [], []
+    task_events = []
     attempts = {row["attempt"]: row for row in db.execute("SELECT * FROM attempts WHERE run=?", (run,))}
     for action, raw in db.execute("SELECT action,detail FROM history WHERE run=? ORDER BY seq", (run,)):
         detail = json.loads(raw)
@@ -71,6 +72,8 @@ def _intact_history(db, run, binding, saved, plan):
         elif action == "unknown" and phase == "started":
             phases[attempt] = "unknown"
         elif action == "failed" and phase in ("started", "unknown"):
+            if row["receipt"] != detail.get("reason"):
+                return False
             phases[attempt] = "failed"
         elif (action, phase) in (("finish", "started"), ("lookup", "unknown")):
             if detail.get("resolution") != "confirmed" or detail.get("source") != row["receipt"]:
@@ -78,6 +81,16 @@ def _intact_history(db, run, binding, saved, plan):
             phases[attempt] = "confirmed"
         else:
             return False
+        if phases[attempt] in ("confirmed", "failed"):
+            passed = phases[attempt] == "confirmed"
+            task_events.append(dict(seq=len(task_events) + 1, key=row["name"], binding=binding,
+                                    source=row["receipt"], until=plan["valid_until"], kind="observed",
+                                    status="pass" if passed else "fail", value=passed))
+    # Both trials settle before any verification. A lost failure must never
+    # turn a terminal task into new work, even with no checkpoint to compare.
+    actual = [event for event in plan["events"] if event["key"].startswith("task.")]
+    if packed(task_events) != packed(actual):
+        return False
     if not _observations_match(db, run, plan, observations):
         return False
     if phases != {key: row["phase"] for key, row in attempts.items()}:

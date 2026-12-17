@@ -99,6 +99,8 @@ EXPECTED = {
         "tests/test_preview_recovery.py::test_intent_mismatch_stops_reclaim": 5,
         "tests/test_preview_recovery.py::test_no_new_authority_or_unbounded_restarts": 1,
         "tests/test_preview_recovery.py::test_launcher_loss": 1,
+        "tests/test_preview_recovery.py::test_terminal_failure_cannot_be_lost": 3,
+        "tests/test_preview_recovery.py::test_readiness_withdrawal_hides_completion": 2,
         "tests/test_capability_preview.py::test_frozen_transfer_contract": 1,
         "tests/test_capability_preview.py::test_reviewed_preview": 3,
         "tests/test_capability_preview.py::test_one_write_per_interrupted_trial": 1,

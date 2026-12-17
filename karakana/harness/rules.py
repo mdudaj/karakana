@@ -112,8 +112,9 @@ CAPABILITY = Rule(
         "process_replacement", "uncertain_worker_never_replays", "restart_fence_and_draft",
         "reconcile_verified_after_lease", "resume_rechecks_authority", "resume_rejects_stale_observer",
         "damaged_checkpoint", "intent_mismatch_stops_reclaim", "no_new_authority_or_unbounded_restarts", "launcher_loss",
+        "terminal_failure_cannot_be_lost", "readiness_withdrawal_hides_completion",
     )),
-    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 12, 5, 1, 1),
+    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 12, 5, 1, 1, 3, 2),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
 

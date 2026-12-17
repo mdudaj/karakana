@@ -215,3 +215,42 @@ def test_launcher_loss(tmp_path):
     assert json.loads(result.stdout)["run"] == run
     events = actions(tmp_path, run)
     assert events.count("intent") == 2 and events.count("complete") == 1
+
+
+@pytest.mark.parametrize("damage", ["deleted", "changed", "duplicate"])
+def test_terminal_failure_cannot_be_lost(tmp_path, damage):
+    journal = controller.PreviewJournal(tmp_path)
+    run = controller.admit(tmp_path, "sequential", False, "roster")
+    ticket = journal.claim(run, "local-preview")
+    journal.begin(run, ticket["attempt"])
+    failed = journal.fail_local_preview(run, ticket["attempt"], "journey-failed")
+    assert failed["proof"]["task.full"]["status"] == "fail"
+    with sqlite3.connect(journal.path) as db:
+        state = json.loads(db.execute("SELECT state FROM runs").fetchone()[0])
+        events = state["plan"]["events"]
+        if damage == "deleted":
+            events.clear()
+        elif damage == "changed":
+            events[0].update(status="pass", value=True)
+        else:
+            events.append(dict(events[0], seq=2))
+        db.execute("UPDATE runs SET state=?", (json.dumps(state),))
+    assert Journal(tmp_path).resume(run)["holds"]["all"] == "preview-evidence-changed"
+    with pytest.raises(runner.PreviewError, match="stopped"):
+        supervisor.supervise(tmp_path, run)
+    assert actions(tmp_path, run).count("intent") == 1 and "complete" not in actions(tmp_path, run)
+
+
+@pytest.mark.parametrize("missing", ["monitor", "recovery"])
+def test_readiness_withdrawal_hides_completion(tmp_path, missing):
+    report = controller.run_preview(tmp_path)
+    journal = Journal(tmp_path)
+    run = report["run"]
+    ready = [key for key in ("inputs", "monitor", "recovery") if key != missing]
+    held = journal.control(run, 1, dict(ready=ready, reason="pause"))
+    assert held["next"] == "hold" and held["wake_on"] == [missing] and not held["notice"]
+    assert not journal.resume(run)["ready_to_finish"]
+    with pytest.raises(runner.PreviewError, match="stopped"):
+        supervisor.supervise(tmp_path, run)
+    restored = journal.control(run, 2, dict(ready=ready + [missing], reason="available"))
+    assert restored["notice"] == report["notice"] and actions(tmp_path, run).count("complete") == 1
