@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "target": {
+    "project": "demo", "outcome": "roster-v1", "scope": "capability", "mode": "integrate",
+    "head": "candidate-3", "base": "main-2", "environment": "sandbox", "policy": "rules-1"
+  },
+  "owner": "coordinator", "now": 10, "valid_until": 100, "state": "active", "repairs_left": 2,
+  "grants": ["preview", "publish", "merge"],
+  "ready": ["inputs", "monitor", "recovery", "ci", "review", "cloud"],
+  "review": "human", "checks": ["tests"],
+  "capacity": {"slots": 2, "risk_limit": 2, "budget": 6, "shared_budget": 8, "busy": []},
+  "tasks": [
+    {"id": "A", "repo": "importer", "resources": ["db1"], "depends_on": [], "isolated": true, "location": "cloud", "cost": 2},
+    {"id": "B", "repo": "reviewer", "resources": ["db2"], "depends_on": [], "isolated": true, "location": "cloud", "cost": 2}
+  ],
+  "journeys": {"invalid": 0, "corrected": 11, "retry": 11, "restart": 11},
+  "context": {
+    "required": ["policy"], "keywords": ["roster"], "limit": 500,
+    "sections": [
+      {"id": "policy", "project": "demo", "revision": "rules-1", "active": true, "allowed": true, "tags": [], "chars": 300},
+      {"id": "import-guide", "project": "demo", "revision": "guide-3", "active": true, "allowed": true, "tags": ["roster"], "chars": 150}
+    ]
+  },
+  "events": []
+}

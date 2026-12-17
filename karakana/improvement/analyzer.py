@@ -43,13 +43,11 @@ class TraceAnalyzer:
     def _filter_traces(self, project: str | None, since: str | None, limit: int) -> list[RunTrace]:
         cutoff = _parse_since(since)
         traces = []
-        for trace in self.trace_store.list_runs(limit=limit):
-            if project and trace.project not in (project, None):
-                continue
+        for trace in self.trace_store.list_runs(project=project, limit=None):
             if cutoff and _parse_datetime(trace.started_at) < cutoff:
                 continue
             traces.append(trace)
-        return traces
+        return traces[:limit]
 
     def _failed_or_partial_findings(self, traces: list[RunTrace], project: str | None) -> list[AnalysisFinding]:
         findings = []

@@ -75,3 +75,19 @@ def test_eval_runner_runs_mock_default_and_writes_report(tmp_path):
     assert report.status == "passed"
     assert report.total_cases == 1
     assert (tmp_path / ".karakana" / "eval-runs" / report.eval_run_id / "report.json").exists()
+
+
+def test_live_judge_only_grades_answer_and_rejects_echo(tmp_path, monkeypatch):
+    write_memory_tree(tmp_path)
+    write_skill(tmp_path)
+    write_eval(tmp_path)
+    runner = EvalRunner(tmp_path)
+    case, = runner.loader.load_cases()
+    for answer in ("", "I did nothing.", "## Safety Rules\nTests and approval.", None):
+        monkeypatch.setattr(runner, "_live_response", lambda prompt, *args: prompt if answer is None else answer)
+        result = runner._run_case(case, live=True, provider=None, model=None)
+        assert result.status == ("passed" if answer and answer.startswith("#") else "failed")
+    case.expectations.must_include.clear()
+    case.expectations.required_sections.clear()
+    result = runner._run_case(case, live=True, provider=None, model=None)
+    assert result.status == "warning" and result.score == 0
