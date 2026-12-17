@@ -370,7 +370,7 @@ def test_human_only_path_cannot_be_delegated(publish, remote, tmp_path):
 def test_no_self_review(desk, actor):
     journal, refresh, _ = desk
     run = refresh()["run"]
-    with pytest.raises(ValueError, match="different independent"):
+    with pytest.raises(ValueError, match="different independent|Workers cannot review"):
         journal.claim(run, actor)
     assert refresh()["independent"]["action"] == "delegate"
 
@@ -442,3 +442,36 @@ def test_hold_invalidates_inflight_review(desk, tmp_path, remote, change):
             refresh()
     with pytest.raises(ValueError, match="No active"):
         journal.submit(run, reply(claim))
+
+
+def test_reviewer_never_becomes_recovery_worker_after_evidence_expires(delegated, desk, tmp_path):
+    journal, _, clock = desk
+    delegated["snapshot"]["events"][0]["until"] = 110
+    result = deliver(tmp_path, delegated, publish=inspect(delegated, 100)["approval"], clock=journal.clock)
+    run = result["run"]
+    claim = journal.claim(run, "reader")
+    clock[0] = 110
+    recovery = Publication(tmp_path, clock=journal.clock)
+    assert recovery.resume(run)["queue"] == ["task.roster"]
+    for actor in ("reader", "READER"):
+        with pytest.raises(ValueError, match="Reviewer cannot be a worker"):
+            recovery.claim(run, actor)
+    ticket = recovery.claim(run, "other")
+    recovery.begin(run, ticket["attempt"])
+    recovery.finish(run, ticket["attempt"], "verified/retry")
+    assert journal.submit(run, reply(claim))["action"] == "passed"
+    with pytest.raises(ValueError, match="Reviewer cannot be a worker"):
+        recovery.claim(run, "Reader")
+
+
+def test_existing_conflicting_worker_history_blocks_review_and_replay(desk):
+    journal, refresh, _ = desk
+    run = refresh()["run"]
+    claim = journal.claim(run, "reader")
+    # Simulate a conflict recorded by a previous client before the role fence.
+    with journal.transaction() as (db, _):
+        db.execute("UPDATE attempts SET worker='READER' WHERE run=?", (run,))
+    with pytest.raises(ValueError, match="Workers cannot review"):
+        journal.submit(run, reply(claim))
+    with pytest.raises(ValueError, match="Workers cannot review"):
+        refresh()

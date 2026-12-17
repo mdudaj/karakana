@@ -16,6 +16,7 @@ from ..contract import _fields, _name, _require
 from ..inputs import load_input
 from ..journal import Storage, load, log, save
 from ..readiness import evaluate
+from ..recovery import _require_nonworker
 
 
 app = typer.Typer(help="Handle local independent review requests. No GitHub writes.", no_args_is_help=True)
@@ -67,6 +68,8 @@ def enqueue(db, run, now, state, destination, author):
         state["independent"] = request
         log(db, run, now, "review-request", **request)
     _require(request["request"] == identity, "Review scope changed. Reconcile the candidate.")
+    for actor in request["attempts"]:
+        _require_nonworker(db, run, actor)
     _expire(db, run, now, request)
     return _status(request)
 
@@ -81,6 +84,8 @@ def _current(db, run, now):
              and report["proof"]["pr"]["status"] == "pass"
              and {"monitor", "recovery"} <= set(plan["ready"]),
              "No active independent request. Check PR status and authority.")
+    for actor in request["attempts"]:
+        _require_nonworker(db, run, actor)
     return state, request
 
 
@@ -91,10 +96,10 @@ class Reviews(Storage):
             state, request = _current(db, run, now)
             _expire(db, run, now, request)
             excluded = request["excluded"] + request["attempts"]
-            excluded += [r[0] for r in db.execute("SELECT worker FROM attempts WHERE run=?", (run,))]
             _require(_route(request) == "delegate", "No unclaimed review. Refresh the PR report.")
             _require(actor.casefold() not in {name.casefold() for name in excluded},
                      "Use a different independent reviewer")
+            _require_nonworker(db, run, actor)
             ticket = dict(actor=actor, attempt=uuid4().hex, until=min(now + 900, state["plan"]["valid_until"]))
             request["ticket"] = ticket
             request["attempts"].append(actor)
