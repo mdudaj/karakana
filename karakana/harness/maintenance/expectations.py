@@ -150,6 +150,8 @@ EXPECTED = {
         "tests/test_integration_recovery.py::test_missing_confirmed_pr_holds_replacement": 1,
         "tests/test_integration_recovery.py::test_launcher_termination_stops_dispatch": 2,
         "tests/test_integration_recovery.py::test_review_guard_rollback": 1,
+        "tests/test_integration_recovery.py::test_interrupted_observer_pins_first_identity": 10,
+        "tests/test_integration_recovery.py::test_creation_receipt_must_match_lookup": 1,
         "tests/test_delivery_integration.py::test_reconcile_before_retry": 3,
         "tests/test_delivery_integration.py::test_wrong_receipt_holds_successor": 4,
         "tests/test_delivery_integration.py::test_human_policy_requires_actual_current_head_opinion": 1,

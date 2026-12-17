@@ -137,12 +137,12 @@ INTEGRATION = Rule(
         "claim_recovery_does_not_extend_lease", "bounded_replacement", "watch_recovers_receipt_read",
         "all_predecessor_gates_remain_required", "legacy_unknown_branch_holds_new_publication",
         "missing_confirmed_pr_holds_replacement", "launcher_termination_stops_dispatch",
-        "review_guard_rollback",
+        "review_guard_rollback", "interrupted_observer_pins_first_identity", "creation_receipt_must_match_lookup",
     )) + ("tests/test_delivery_integration.py::test_reconcile_before_retry",
           "tests/test_delivery_integration.py::test_wrong_receipt_holds_successor",
           "tests/test_delivery_integration.py::test_human_policy_requires_actual_current_head_opinion",
           "tests/test_delivery_pr.py::test_no_self_review"),
-    (7, 1, 1, 1, 1, 4, 1, 7, 1, 4, 1, 6, 2, 1, 2, 1, 3, 4, 1, 5),
+    (7, 1, 1, 1, 1, 4, 1, 7, 1, 4, 1, 6, 2, 1, 2, 1, 10, 1, 3, 4, 1, 5),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION)
 

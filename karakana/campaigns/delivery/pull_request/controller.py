@@ -80,23 +80,38 @@ class Publication(Journal):
                 state["branch_scope"] = branch
                 save(db, run, now, state)
 
-    def allow_create(self, run, branch):
-        """An empty provider response cannot erase a receipt for this source branch."""
+    def identify(self, run, branch, pr=None):
+        """Pin the first positive observation across retries, repairs and lost acknowledgements."""
         with self.transaction() as (db, now):
             check_publications(db, now)
-            target = self._worker_state(db, run, now)["plan"]["target"]
-            rows = db.execute("SELECT DISTINCT run FROM attempts WHERE run<>? AND name='pr' "
-                              "AND phase='confirmed'", (run,))
-            for other, in rows:
+            state = self._worker_state(db, run, now)
+            target = state["plan"]["target"]
+            identities = []
+            for other, in db.execute("SELECT id FROM runs WHERE json_extract(state,'$.branch_scope')=?", (branch,)):
                 prior = load(db, other, now)
-                scope = prior.get("branch_scope")
+                if "remote_pr" in prior:
+                    identities.append(prior["remote_pr"])
+            # Older receipts can prove a number even when no branch scope was recorded.
+            for other, source in db.execute("SELECT run,receipt FROM attempts WHERE name='pr' AND phase='confirmed'"):
+                prior = load(db, other, now)
+                if prior.get("branch_scope"):
+                    continue
                 original = prior["plan"]["target"]
-                if scope:
-                    conflict = scope == branch
-                else:
-                    conflict = original["policy"] == target["policy"] or original["head"] == target["head"]
-                _require(not conflict, "A previous PR receipt conflicts with an empty lookup. "
+                if original["policy"] == target["policy"] or original["head"] == target["head"]:
+                    _require(source.startswith("github/pr/"), "Unrecognized legacy PR receipt")
+                    identities.append(dict(number=int(source.removeprefix("github/pr/"))))
+            if pr is None:
+                _require(not identities, "A previous PR receipt conflicts with an empty lookup. "
                          "Inspect the existing PR and use --monitor for a verified repair.")
+                return
+            identity = github.identity(pr)
+            for known in identities:
+                _require(all(identity.get(key) == value for key, value in known.items()),
+                         "PR changed during confirmation. Reconcile the original PR identity.")
+            if state.get("remote_pr") != identity:
+                state["remote_pr"] = identity
+                log(db, run, now, "pr-identity", **identity)
+                save(db, run, now, state)
 
     def reclaim(self, run, operation):
         """Only the exclusive publisher can retire a claim with no committed intent."""
@@ -156,21 +171,29 @@ def _poll(journal, run, info, publish, provider, recover, guard, branch):
     if recover:
         journal.reclaim(run, operation)
     report = journal.refresh(run, seal, poll)
-    pr = provider.lookup(dest, target, operation)
+    def lookup():
+        observed = provider.lookup(dest, target, operation)
+        if observed:
+            journal.identify(run, branch, observed)
+        return observed
+
+    pr = lookup()
     _require(guard(), "Publication input changed or launcher stopped")
     if not pr and not report["outstanding"] and report["queue"] == ["pr"] and publish:
-        journal.allow_create(run, branch)
+        journal.identify(run, branch)
         ticket = journal.claim(run, "github-publisher", lease=60)
         _require(ticket["operation"] == operation, "Publication scope changed")
         _require(guard(), "Publication input changed before dispatch")
         journal.begin(run, ticket["attempt"])
         _require(guard(), "Publication input changed or launcher stopped after intent")
         try:
-            provider.create(dest, target, operation)
+            receipt = provider.create(dest, target, operation)
+            if receipt:
+                journal.identify(run, branch, receipt)
         except github.Unavailable:
             # No retry here. A successful create can lose its acknowledgement.
             pass
-        pr = provider.lookup(dest, target, operation)
+        pr = lookup()
         if not pr:
             raise github.Unavailable("Unconfirmed publication. Resume with --monitor and the same input.")
         journal.finish(run, ticket["attempt"], f"github/pr/{pr['number']}")
@@ -180,7 +203,7 @@ def _poll(journal, run, info, publish, provider, recover, guard, branch):
         ticket = journal.claim(run, "github-observer", lease=60)
         _require(ticket["operation"] == operation, "Observation scope changed")
         journal.begin(run, ticket["attempt"])
-        confirmed = provider.lookup(dest, target, operation)
+        confirmed = lookup()
         _require(confirmed and confirmed["number"] == pr["number"], "PR changed during confirmation")
         pr = confirmed
         journal.finish(run, ticket["attempt"], f"github/pr/{pr['number']}")

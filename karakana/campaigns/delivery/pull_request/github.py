@@ -73,8 +73,10 @@ def create(destination, target, operation):
     body = (f"Verified candidate `{target['head']}` against `{target['base']}`.\n\n"
             f"[Evidence and reproduction steps]({evidence_url(destination, target)})\n\n"
             f"Review path — {destination['reviewer']}\n\n{marker(operation)}")
-    _api(f"repos/{destination['repo']}/pulls", dict(title=destination["title"], body=body,
-                                                 head=destination["branch"], base=destination["base"]))
+    receipt = _api(f"repos/{destination['repo']}/pulls", dict(title=destination["title"], body=body,
+                                                             head=destination["branch"], base=destination["base"]))
+    if receipt and "number" in receipt:
+        return dict(number=receipt["number"], id=receipt.get("node_id"))
 
 
 def lookup(destination, target, operation):
@@ -146,3 +148,16 @@ def review(pr):
     if "APPROVED" in states and pr["reviewDecision"] != "REVIEW_REQUIRED":
         return "approval-recorded"
     return "pending"
+
+
+def identity(pr):
+    """A REST creation acknowledgement may precede the first complete GraphQL observation."""
+    number = pr["number"]
+    _require(type(number) is int and number > 0, "Invalid PR number")
+    result = dict(number=number)
+    if pr.get("id") is not None:
+        _require(isinstance(pr["id"], str) and 0 < len(pr["id"]) <= 256, "Invalid PR node")
+        result["node"] = pr["id"]
+    if "author" in pr:
+        result["author"] = pr["author"]["login"] if pr["author"] else None
+    return result

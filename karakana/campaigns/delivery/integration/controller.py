@@ -127,6 +127,7 @@ def _admit(store, plan, index, root, guard, merged):
         state = load(db, run, now)
         _authorized(db, now, merged)
         current = evaluate(state["plan"])
+        _require(state["remote_pr"] == github.identity(pr), "PR identity changed before integration")
         _require(current["ready_to_finish"] and current["binding"] == report["binding"]
                  and {"monitor", "recovery"} <= set(state["plan"]["ready"])
                  and state.get("pr_confirmed") and now < plan["valid_until"] and guard(),

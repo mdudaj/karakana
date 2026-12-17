@@ -334,6 +334,9 @@ def test_missing_confirmed_pr_holds_replacement(workspace):
     local = command("pr", "spec", "--json")
     pr["body"] = local["marker"] + " " + local["evidence"]
     path.write_text(json.dumps(pr))
+    path.write_text(json.dumps(dict(pr, number=18)))
+    assert "PR changed during confirmation" in command("pr", "spec", "--monitor", "--json", code=2)
+    path.write_text(json.dumps(pr))
     repair = command("pr", "spec", "--monitor", "--json")
     assert repair["independent"]["action"] == "delegate" and repair["run"] != original["run"]
     assert Path("writes").read_text().splitlines() == ["create"]
@@ -403,3 +406,74 @@ def test_review_guard_rollback(host):
     assert host.journal.claim(host.run, "reader") == claim
     assert host.journal.submit(host.run, reply(claim))["action"] == "passed"
     assert not host.writes
+
+
+@pytest.mark.parametrize("elapsed", [1, 61])
+@pytest.mark.parametrize("change", ["unchanged", "number", "node", "author", "missing"])
+def test_interrupted_observer_pins_first_identity(tmp_path, trial, monkeypatch, elapsed, change):
+    from karakana.campaigns.delivery.pull_request.controller import deliver
+    from karakana.campaigns.delivery.readiness import evaluate
+
+    prepare = runpy.run_path(str(Path(__file__).parents[1] / "docs/examples/pr-roster.py"))["prepare"]
+    dest = dict(repo="example/karakana", branch="feat/roster", base="main", title="Repair",
+                evidence="proof.md", reviewer="technical", workers=["worker"])
+    spec = prepare(dest, "a" * 40, "b" * 40, trial, 100)
+    local = deliver(tmp_path, spec, clock=lambda: 100)
+    remote = Remote()
+    remote.api("repos/example/karakana/pulls", dict(head=dest["branch"], base="main",
+                                                   body=local["marker"] + " " + local["evidence"]))
+    remote.pr["id"] = "PR_17"
+    monkeypatch.setattr(github, "_api", remote.api)
+    lookup = github.lookup
+    reads = []
+
+    def interrupt_confirmation(*args):
+        if reads:
+            raise KeyboardInterrupt
+        reads.append(1)
+        return lookup(*args)
+
+    monkeypatch.setattr(github, "lookup", interrupt_confirmation)
+    with pytest.raises(KeyboardInterrupt):
+        deliver(tmp_path, spec, monitor=True, recover=True, clock=lambda: 100)
+    monkeypatch.setattr(github, "lookup", lookup)
+    if change == "unchanged":
+        result = deliver(tmp_path, spec, monitor=True, recover=True, clock=lambda: 100 + elapsed)
+        assert result["status"] == "complete" and result["independent"]["pr"] == 17
+    elif change == "missing":
+        remote.repo["pullRequests"] = dict(nodes=[], totalCount=0)
+        plan = spec["snapshot"]
+        plan["target"]["outcome"] = "other"
+        plan["capacity"]["slots"] = 2
+        plan["tasks"][0]["repo"] = "other"
+        binding = evaluate(plan)["binding"]
+        for event in plan["events"]:
+            event["binding"] = binding
+        with pytest.raises(ValueError, match="previous PR receipt"):
+            deliver(tmp_path, spec, publish=digest(spec), recover=True, clock=lambda: 100 + elapsed)
+    else:
+        if change == "number":
+            remote.pr["number"] = 18
+        if change == "node":
+            remote.pr["id"] = "PR_18"
+        if change == "author":
+            remote.pr["author"]["login"] = "other"
+        with pytest.raises(ValueError, match="PR changed during confirmation"):
+            deliver(tmp_path, spec, monitor=True, recover=True, clock=lambda: 100 + elapsed)
+    assert len(remote.calls) == 1
+
+
+def test_creation_receipt_must_match_lookup(host, monkeypatch):
+    api = host.api
+
+    def mismatch(endpoint, data):
+        result = api(endpoint, data)
+        return result if endpoint == "graphql" else dict(number=18, node_id="PR_18")
+
+    monkeypatch.setattr(github, "_api", mismatch)
+    with pytest.raises(ValueError, match="PR changed during confirmation"):
+        host.publish()
+    from karakana.campaigns.delivery.pull_request.controller import deliver
+    with pytest.raises(ValueError, match="PR changed during confirmation"):
+        deliver(host.root, host.entry["spec"], monitor=True, recover=True, clock=host.journal.clock)
+    assert len(host.pulls) == 1 and not host.writes
