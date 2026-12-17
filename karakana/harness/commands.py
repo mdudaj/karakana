@@ -13,11 +13,17 @@ app = typer.Typer(help="Find Karakana engineering rules and focused tests.", no_
 
 
 def _git(*args):
-    return subprocess.run(["git", "--no-replace-objects", *args], capture_output=True,
-                          check=True, timeout=15).stdout
+    result = subprocess.run(["git", "--no-replace-objects", "-c", "core.warnAmbiguousRefs=true", *args],
+                            capture_output=True, check=True, timeout=15)
+    # Git can resolve an ambiguous name successfully while warning on stderr.
+    if result.stderr:
+        raise subprocess.SubprocessError("Cannot narrow scope safely")
+    return result.stdout
 
 
 def _changes(base):
+    if not base.strip():
+        return None
     try:
         if _git("rev-parse", "--show-prefix").strip():
             raise ValueError("Run --changed from the repository root.")
@@ -38,7 +44,7 @@ def selection(path, changed, base):
         raise typer.BadParameter("Choose a path or --changed with an optional --base.")
     if path is not None and (path.is_absolute() or ".." in path.parts):
         raise typer.BadParameter("Use a path relative to the repository root.")
-    paths = _changes(base or "main") if changed else ([path.as_posix()] if path else [])
+    paths = _changes("main" if base is None else base) if changed else ([path.as_posix()] if path else [])
     rules, scope = select(paths)
     if paths is None:
         scope = "git-unavailable"

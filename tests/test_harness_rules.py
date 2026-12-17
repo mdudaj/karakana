@@ -51,12 +51,13 @@ def test_ambiguous_or_external_path(args):
     assert CliRunner().invoke(app, ["harness", "explain", *args]).exit_code == 2
 
 
+def git(*args):
+    subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                    "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+
+
 def test_git_changes_include_both_names_and_untracked_files(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-
-    def git(*args):
-        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
-                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
 
     git("init", "-b", "main")
     old = Path(DELIVERY + "readiness.py")
@@ -81,3 +82,23 @@ def test_git_changes_include_both_names_and_untracked_files(tmp_path, monkeypatc
     Path("unknown\nname").touch()
     assert explain("--changed")[0] == "full-fallback"
     assert explain("--changed", "--base", "missing")[0] == "git-unavailable"
+
+
+def test_ambiguous_or_empty_base_never_narrows_rules(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    git("init", "-b", "main")
+    git("commit", "--allow-empty", "-m", "base")
+    git("switch", "-c", "task")
+    controller = Path(DELIVERY + "release/controller.py")
+    controller.parent.mkdir(parents=True)
+    controller.touch()
+    git("add", ".")
+    git("commit", "-m", "controller")
+    assert explain("--changed", "--base", "")[0] == "git-unavailable"
+    git("tag", "main")
+    git("config", "core.warnAmbiguousRefs", "false")
+    Path(DELIVERY + "readiness.py").touch()
+    assert explain("--changed")[0] == "git-unavailable"
+    assert explain("--changed", "--base", "main")[0] == "git-unavailable"
+    assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id]
