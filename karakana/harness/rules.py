@@ -161,9 +161,9 @@ OUTCOME = Rule(
         "qualification", "ci_and_preview_withdrawal", "expired_or_replaced_plan",
         "withdrawal_during_final_read", "release_withdrawal_is_terminal", "publication_revoked_after_intent",
         "final_withdrawal", "concurrent_refresh", "ci_expiry_during_dispatch",
-        "superseded_proof_does_not_expire_integration", "superseded_review",
+        "superseded_proof_does_not_expire_integration", "superseded_review", "missing_dispatch_evidence",
     )),
-    (1, 1, 1, 7, 1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 1, 2),
+    (1, 1, 1, 7, 1, 1, 1, 1, 2, 1, 1, 3, 2, 1, 1, 2, 4),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION, OUTCOME)
 

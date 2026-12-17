@@ -153,18 +153,17 @@ def _verified_trial(db, run, at, notice=None):
     return plan["valid_until"]
 
 
-def _published(db, spec, now, *, required=False):
+def _published(db, spec, now):
     snapshot = spec["snapshot"]
     run = snapshot["target"]["outcome"].removeprefix("roster-")
     _verified_trial(db, run, snapshot["now"])
     publication = digest([snapshot["target"]["project"], snapshot["target"]["outcome"]])[:24]
-    if required or db.execute("SELECT 1 FROM runs WHERE id=?", (publication,)).fetchone():
-        saved = load(db, publication, now)
-        live = saved["plan"]
-        _require(saved.get("publication") and live["target"] == snapshot["target"]
-                 and {"monitor", "recovery"} <= set(live["ready"]) and not evaluate(live)["holds"],
-                 "Publication authority changed")
-        return saved
+    saved = load(db, publication, now)
+    live = saved["plan"]
+    _require(saved.get("publication") and live["target"] == snapshot["target"]
+             and {"monitor", "recovery"} <= set(live["ready"]) and not evaluate(live)["holds"],
+             "Publication authority changed")
+    return saved
 
 
 @contextmanager
@@ -179,7 +178,7 @@ def _evidence(store, spec):
                  "Use the delivery journal with its original rollback journal mode")
         db.checked, db.protected = {}, True
         _published(db, spec, int(time.time()))
-        yield
+        yield db
 
 
 def _complete(store, info, result, current):
@@ -196,7 +195,7 @@ def _complete(store, info, result, current):
                 until = min(until, expires)
         else:
             spec = state["spec"]
-            saved = _published(db, spec, now, required=True)
+            saved = _published(db, spec, now)
             until = min(until, spec["snapshot"]["valid_until"])
             if plan["mode"] == "pull-request":
                 report = evaluate(saved["plan"])
@@ -223,7 +222,9 @@ def _publication(root, info, state, store, current):
     def guard():
         return current(spec)
 
-    _require(guard(), "Delivery stopped before publication")
+    # Only the initial admission may precede the publication row. Both
+    # controllers call guard after admission and before any external effect.
+    _require(current(), "Delivery stopped before publication")
     if "integration" not in state:
         report = deliver(root, spec, publish=digest(spec), recover=True, guard=guard, include_poll=True)
         result = {k: report[k] for k in ("status", "url", "run", "checks", "reason", "independent") if k in report}
@@ -292,7 +293,9 @@ def advance(root, plan, approval, current):
             return False
         until = plan["valid_until"]
         if spec is not None:
-            with _evidence(store, spec):
+            with _evidence(store, spec) as db:
+                saved = _read(db, plan["outcome"], approval, int(time.time()))
+                _require(saved and saved.get("spec") == spec, "Missing or changed outcome evidence")
                 return current() and time.time() < min(until, spec["snapshot"]["valid_until"])
         return current() and time.time() < until
 

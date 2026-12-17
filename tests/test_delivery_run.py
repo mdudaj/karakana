@@ -223,7 +223,7 @@ def test_withdrawal_during_final_read(candidate, monkeypatch, effect):
 
     @contextmanager
     def withdraw(store, spec):
-        with original(store, spec):
+        with original(store, spec) as reader:
             with sqlite3.connect(store.path) as db:
                 if effect == "create":
                     pending = db.execute("SELECT 1 FROM attempts WHERE name='pr' AND phase='started'")
@@ -231,7 +231,7 @@ def test_withdrawal_during_final_read(candidate, monkeypatch, effect):
                     pending = db.execute("SELECT 1 FROM history WHERE action='integration'")
                 if pending.fetchone():
                     path.unlink()
-            yield
+            yield reader
 
     fenced = []
 
@@ -432,3 +432,34 @@ def test_superseded_review(candidate, monkeypatch, policy):
     assert observed == ["changes-requested"] and Path("writes").read_text().splitlines() == ["create"]
     with Journal(Path.cwd()).transaction() as (db, now):
         assert "notice" not in json.loads(db.execute("SELECT state FROM outcomes").fetchone()[0])
+
+
+@pytest.mark.parametrize("effect", ["create", "squash"])
+@pytest.mark.parametrize("record", ["publication", "outcome"])
+def test_missing_dispatch_evidence(candidate, monkeypatch, effect, record):
+    approval = inspect(candidate)["approval"]
+    if effect == "squash":
+        submit(apply(approval, 3)["run"], "reader")
+    original = orchestration.inspect
+    journal = Journal(Path.cwd())
+
+    def damage(root, plan):
+        info = original(root, plan)
+        if journal.path.exists():
+            with sqlite3.connect(journal.path) as db:
+                if effect == "create":
+                    pending = db.execute("SELECT run FROM attempts WHERE name='pr' AND phase='started'")
+                else:
+                    pending = db.execute("SELECT run FROM history WHERE action='integration'")
+                row = pending.fetchone()
+                if row and record == "publication":
+                    db.execute("DELETE FROM runs WHERE id=?", (row[0],))
+                elif row:
+                    db.execute("DELETE FROM outcomes")
+        return info
+
+    monkeypatch.setattr(orchestration, "inspect", damage)
+    with pytest.raises(ValueError, match="Unknown run|outcome evidence"):
+        orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
+    assert (Path("writes").read_text().splitlines() if Path("writes").exists() else []) == (
+        ["create"] if effect == "squash" else [])
