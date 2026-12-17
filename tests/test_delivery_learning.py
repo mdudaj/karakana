@@ -134,3 +134,26 @@ def test_cli_dry_run_and_explicit_publication(draft, tmp_path, monkeypatch):
     assert json.loads(cli.invoke(app, args + ["active", "--project", "roster"]).output)["active"] == identity
     assert cli.invoke(app, args + ["active", "--project", "other"]).exit_code == 2
     assert journal.resume(run)["ready_to_finish"]
+
+
+@pytest.mark.parametrize("invalidate", ["revoke", "missing"])
+def test_rollback_clears_when_predecessor_is_no_longer_safe(draft, tmp_path, invalidate):
+    journal, first_run, first = draft
+    publish(journal, first, decision(journal, first))
+    second_run = run_preview(tmp_path, learning=True)["run"]
+    second = propose(journal, [second_run]).proposal_id
+    publish(journal, second, decision(journal, second))
+    stale = transition(journal, second, "rollback")
+    assert stale["target"] == first
+    if invalidate == "revoke":
+        journal.control(first_run, 1, dict(state="revoked", reason="withdrawn"))
+    else:
+        (journal.path.parent / f"draft-{first_run}.json").unlink()
+    clear = transition(journal, second, "rollback")
+    assert clear["target"] is None and clear["binding"] != stale["binding"]
+    assert clear["fallback"] == "empty-guidance"
+    with pytest.raises(ValueError, match="binding"):
+        transition(journal, second, "rollback", apply=stale["binding"])
+    assert active(journal, "roster")["active"] == second
+    transition(journal, second, "rollback", apply=clear["binding"])
+    assert active(journal, "roster")["active"] is None

@@ -230,6 +230,7 @@ def transition(journal, identity, action, *, apply=None, review=None):
                     return dict(status="replayed", revision=old["revision"], active=current["active"])
         item = _find(db, identity)
         _require(item and item.project == "roster", "Unknown roster proposal")
+        fallback = None
         if action == "publish":
             _require(item.status == "ready_for_review", "Proposal already decided")
             _verified(journal, db, now, item, parent)
@@ -238,12 +239,18 @@ def transition(journal, identity, action, *, apply=None, review=None):
             _require(current["active"] == identity, "Only the active guidance can be rolled back")
             target = _publication(db, identity)["previous"]
             if target:
-                _verified(journal, db, now, _find(db, target), _publication(db, target)["parent"])
+                try:
+                    _verified(journal, db, now, _find(db, target), _publication(db, target)["parent"])
+                except (ValueError, OSError, KeyError, TypeError, RecursionError):
+                    # Removing guidance must remain possible if the previous evidence
+                    # is revoked or unreadable. The target changes the approval digest.
+                    target = None
+                    fallback = "empty-guidance"
             _require(review is None, "Rollback uses its own explicit binding")
         binding = digest(["private-roster-v1", action, parent, item.to_dict(), target])
         if apply is None:
             return dict(status="local", action=action, binding=binding, previous=current["active"],
-                        target=target, parent=parent)
+                        target=target, parent=parent, fallback=fallback)
         _require(apply == binding, "Use the exact current guidance binding")
         if action == "publish":
             _review(review, binding, now)
