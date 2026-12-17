@@ -1,0 +1,25 @@
+# Karakana architecture
+
+Karakana turns a project request into an evidence-backed delivery decision. A project supplies its own requirements, permissions and tests. The harness assembles context, checks prerequisites and records outcomes. Start at the repository root. Use symbol search for the names below.
+
+## Find the right owner
+
+| When changing | Start here | Boundary |
+| --- | --- | --- |
+| Commands and output | karakana/cli.py and subsystem commands modules | Parse and present. Domain modules decide. |
+| Project context | memory/ubongo.py, skills, skillpacks, okf and handoffs | Respect project, status and visibility. A suggestion cannot grant authority. |
+| Requirements and process | requirements, protocols, milestones and docs/engineering-process.md | A protocol pass checks artifact presence and selected structure. Verify the actual outcome separately. |
+| Planning and execution | agents, models, codex, patch, safety and tools | Routing and generated plans cannot authorize effects. Keep provider calls behind explicit execution boundaries. |
+| Evidence and improvement | traces, evals, dogfood and improvement | Redact private data. Review proposed changes independently. |
+| Delivery | campaigns/delivery and its commands | Separate a prediction, a journaled operation and an observed outcome. |
+| Engineering checks | harness/rules.py and tests | Give each critical rule a reason, example, corrective action and independent counterexample. |
+
+## Trace a delivery change
+
+1. **Decide.** The CLI loads input. In campaigns/delivery, contract validates the snapshot. selection chooses context and work. readiness.evaluate computes the next step. replay checks repeated and reordered events. These three decision modules use supplied facts only. Use the snapshot's now field. Never read the host clock, acquire a lock, read a file or contact a provider to make these decisions.
+2. **Act within authority.** journal.Storage owns the private SQLite transaction boundary. recovery tracks claims, effects and receipts. preview starts disposable applications. pull_request handles publication and independent review. integration checks ordered merges. release qualifies disposable roster builds. These controllers own real time and effect checks. The top-level karakana/release package handles separate project release preparation.
+3. **Observe.** preview/runner.py checks HTTP responses and stored records independently. release/stage.py verifies recovery and monitors the running candidate. Check the current grant before each service request and launch. A successful restore alone cannot qualify a failed candidate. Never turn learning advice into operational authority.
+
+## Find a rule before editing
+
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness and roster release. Run the listed pytest selectors from the root. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.

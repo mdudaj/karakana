@@ -1,3 +1,5 @@
 # Karakana Architecture
 
-Describe the repository structure, CLI entrypoints, memory system, skill system, routing layer, tool wrappers, evaluation layer, and safety boundaries as they are implemented.
+Use the [repository architecture map](../../../ARCHITECTURE.md) for module responsibilities,
+dependency boundaries, delivery decisions and evidence. Use `karakana harness explain PATH`
+from the repository root for the rules that apply to a delivery change.

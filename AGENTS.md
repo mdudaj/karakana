@@ -4,6 +4,10 @@ This repository uses Karakana.
 
 ## Repository Entry Points
 
+Start with [the architecture map](ARCHITECTURE.md) for module boundaries.
+Before changing delivery code run `karakana harness explain PATH` from the
+repository root to find relevant rules, examples and focused checks.
+
 - CLI entrypoint: `karakana/cli.py`
 - Durable memory loader: `karakana/memory/ubongo.py`
 - Skill loader and validator: `karakana/skills/loader.py`, `karakana/skills/validator.py`

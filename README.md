@@ -11,6 +11,8 @@ GitHub governs.
 Humans approve.
 ```
 
+See the [architecture map](ARCHITECTURE.md) for module boundaries and engineering checks.
+
 ## Current Scope
 
 The current implementation covers the local Karakana harness through evaluation and governance cleanup:

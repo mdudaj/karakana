@@ -1,4 +1,4 @@
-"""Read-only delivery readiness pilot."""
+"""Public readiness projections. Delivery commands orchestrate separate authorized effects."""
 
 from .readiness import evaluate, replay
 
