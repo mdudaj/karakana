@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 import secrets
 from fnmatch import fnmatch
 from datetime import datetime, timezone
 from pathlib import Path
 
+from karakana.codex.patch import head_commit
+from karakana.skillpacks.resolver import SkillpackResolver
 from karakana.codex.schemas import PatchArtifact, PatchReview
 from karakana.patch.schemas import PatchGateResult
 from karakana.safety.patch import detect_patch_blocking_signals, detect_patch_high_risk_signals
@@ -23,6 +26,7 @@ def run_patch_gate(repo_root: Path, patch_run_id: str, skillpack_context=None) -
     metadata: dict = {"patch_root": str(patch_root)}
     artifact = _load_patch_artifact(patch_root)
     diff_path = Path(artifact.diff_path) if artifact and artifact.diff_path else patch_root / "changes.diff"
+    raw = b""
     diff = ""
     if patch_root.exists():
         checks_passed.append("patch_exists")
@@ -30,7 +34,8 @@ def run_patch_gate(repo_root: Path, patch_run_id: str, skillpack_context=None) -
         checks_failed.append("patch_exists")
     if diff_path.exists():
         checks_passed.append("diff_exists")
-        diff = diff_path.read_text(encoding="utf-8")
+        raw = diff_path.read_bytes()
+        diff = raw.decode("utf-8")
     else:
         checks_failed.append("diff_exists")
     review, review_id = find_patch_review(repo_root, patch_run_id)
@@ -45,17 +50,36 @@ def run_patch_gate(repo_root: Path, patch_run_id: str, skillpack_context=None) -
     else:
         checks_failed.append("patch_review_exists")
         required_actions.append(f"Run `karakana codex review-patch --diff {diff_path}`.")
-    files_changed = artifact.files_changed if artifact else []
+    digest = sha256(raw).hexdigest()
+    metadata["diff_sha256"] = digest
+    if artifact:
+        metadata["diff_paths"] = artifact.diff_paths
+        metadata["base_commit"] = artifact.base_commit
+        metadata["staged_sha256"] = artifact.staged_sha256
+    if not raw or not artifact or not review or not (
+        artifact.patch_run_id == patch_run_id
+        and artifact.diff_sha256 == review.diff_sha256 == digest
+        and artifact.base_commit and artifact.base_commit == review.base_commit == head_commit(repo_root)
+        and artifact.repository_path == str(repo_root.resolve())
+        and review.manifest_sha256 == sha256((patch_root / "patch.json").read_bytes()).hexdigest()
+        and review.status in {"passed", "warning"}
+        and artifact.diff_paths
+    ):
+        checks_failed.append("review_matches_capture_and_base")
+        required_actions.append("Capture and review a nonempty, unmodified diff against the current HEAD.")
+    files_changed = sorted(set(artifact.files_changed + artifact.diff_paths)) if artifact else []
     blocking = detect_patch_blocking_signals(diff, files_changed)
     high_risk = detect_patch_high_risk_signals(diff, files_changed)
-    skillpack_blocked = _matching_paths(files_changed, skillpack_context.blocked_paths if skillpack_context else [])
-    skillpack_high_risk = _matching_paths(files_changed, skillpack_context.high_risk_paths if skillpack_context else [])
+    policies = _patch_policies(repo_root, patch_root, artifact, review, skillpack_context, checks_failed)
+    skillpack_blocked = _matching_paths(files_changed, [path for policy in policies for path in policy.blocked_paths])
+    skillpack_high_risk = _matching_paths(files_changed, [path for policy in policies for path in policy.high_risk_paths])
     if skillpack_blocked:
         blocking.append("skillpack_blocked_path")
     if skillpack_high_risk:
         high_risk.append("skillpack_high_risk_path")
-    if skillpack_context:
-        metadata["skillpack"] = skillpack_context.skillpack.name
+    if policies:
+        metadata["skillpacks"] = sorted(policy.skillpack.name for policy in policies)
+        metadata["skillpack"] = policies[0].skillpack.name
         metadata["skillpack_blocked_paths"] = skillpack_blocked
         metadata["skillpack_high_risk_paths"] = skillpack_high_risk
     metadata.update({"blocking_signals": blocking, "high_risk_signals": high_risk, "files_changed": files_changed})
@@ -94,7 +118,7 @@ def run_patch_gate(repo_root: Path, patch_run_id: str, skillpack_context=None) -
         required_actions.append("Request human review before applying.")
     else:
         checks_passed.append("risk_level_acceptable")
-    blocked = bool(checks_failed and any(check in checks_failed for check in ("patch_exists", "diff_exists", "patch_review_not_blocked", "patch_review_exists")) or blocking or (review.blocked if review else False))
+    blocked = bool(checks_failed)
     status = "blocked" if blocked else ("warning" if warnings or risk_level in {"high", "critical"} else "passed")
     result = PatchGateResult(
         patch_run_id=patch_run_id,
@@ -113,6 +137,33 @@ def run_patch_gate(repo_root: Path, patch_run_id: str, skillpack_context=None) -
     (gate_dir / "gate.json").write_text(json.dumps(result.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (gate_dir / "gate.md").write_text(render_gate_markdown(result), encoding="utf-8")
     return result, gate_dir / "gate.json"
+
+
+def _patch_policies(repo_root, patch_root, artifact, review, explicit, failures):
+    """A later unqualified gate must retain every policy selected for this patch."""
+    resolver = SkillpackResolver(repo_root)
+    names = {item.skillpack for item in (artifact, review) if item and item.skillpack}
+    if artifact and artifact.project and Path(artifact.project).name == artifact.project and resolver.loader.exists(artifact.project):
+        names.add(artifact.project)
+    contexts = {}
+    for context in (explicit, resolver.resolve_current()):
+        if context:
+            contexts[context.skillpack.name] = context
+    if artifact:
+        # One marker per selection avoids losing an earlier binding on another gate.
+        for name in names | contexts.keys():
+            if Path(name).name != name:
+                raise ValueError("Invalid skillpack name.")
+            marker = patch_root / f"policy-{name}.bound"
+            if not marker.exists():
+                marker.touch(exist_ok=True)
+        names.update(path.stem.removeprefix("policy-") for path in patch_root.glob("policy-*.bound"))
+    for name in sorted(names - contexts.keys()):
+        if Path(name).name != name or not resolver.loader.exists(name):
+            failures.append(f"skillpack_available:{name}")
+        else:
+            contexts[name] = resolver.resolve_for_project(name)
+    return list(contexts.values())
 
 
 def find_patch_review(repo_root: Path, patch_run_id: str) -> tuple[PatchReview | None, str | None]:

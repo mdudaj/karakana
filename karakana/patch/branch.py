@@ -27,15 +27,22 @@ def create_patch_branch(repo_root: Path, patch_run_id: str, base: str = "main", 
     warnings = validate_branch_creation(proposed, current, dirty, allow_dirty=allow_dirty, reuse=reuse, exists=exists)
     if warnings:
         return PatchBranchPlan(patch_run_id, current, proposed, base, can_create=False, warnings=warnings)
-    if exists and reuse:
-        _git(repo_root, ["switch", proposed])
-    else:
-        _git(repo_root, ["switch", "-c", proposed])
+    ref = f"refs/heads/{proposed}" if exists else base
+    resolved = subprocess.run(["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+                              cwd=repo_root, capture_output=True, text=True)
+    if resolved.returncode:
+        return PatchBranchPlan(patch_run_id, current, proposed, base, False, ["Cannot resolve branch start point."])
+    revision = resolved.stdout.strip()
+    args = ["--", proposed] if exists else ["-c", proposed, revision]
+    result = subprocess.run(["git", "switch", *args], cwd=repo_root, capture_output=True, text=True)
+    if result.returncode or _git_branch(repo_root) != proposed or _git(repo_root, ["rev-parse", "HEAD"]).strip() != revision:
+        return PatchBranchPlan(patch_run_id, current, proposed, base, False,
+                               [result.stderr.strip() or "Branch or revision verification failed."])
     return PatchBranchPlan(patch_run_id, current, proposed, base, can_create=True, warnings=[])
 
 
 def _branch_exists(repo_root: Path, name: str) -> bool:
-    result = subprocess.run(["git", "rev-parse", "--verify", name], cwd=repo_root, capture_output=True, text=True, check=False)
+    result = subprocess.run(["git", "show-ref", "--verify", "--quiet", f"refs/heads/{name}"], cwd=repo_root, capture_output=True, text=True, check=False)
     return result.returncode == 0
 
 

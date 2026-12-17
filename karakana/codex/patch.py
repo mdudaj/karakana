@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 import secrets
 import shlex
@@ -15,6 +16,13 @@ from karakana.tools.code_search import _git_branch
 from karakana.traces.schemas import redact_value
 
 
+DIFF_ARGS = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--full-index"]
+
+
+def head_commit(repo_root: Path) -> str | None:
+    return _run(repo_root, ["git", "rev-parse", "--verify", "HEAD"]).strip() or None
+
+
 class PatchCapture:
     def __init__(self, repo_root: Path):
         self.repo_root = repo_root
@@ -25,14 +33,26 @@ class PatchCapture:
         root.mkdir(parents=True, exist_ok=True)
         branch = _git_branch(self.repo_root)
         status = _run(self.repo_root, ["git", "status", "--short"])
-        diff = _run(self.repo_root, ["git", "diff"])
-        staged = _run(self.repo_root, ["git", "diff", "--staged"]) if include_staged else ""
-        files = _changed_files(status)
+        base = head_commit(self.repo_root)
+
+        def git_diff(*options):
+            return subprocess.run(["git", *DIFF_ARGS, *options], cwd=self.repo_root,
+                                  capture_output=True, check=True, timeout=15).stdout
+
+        revisions = [base] if base and include_staged else []
+        raw = git_diff(*revisions) if base else b""
+        diff = redact_value(raw.decode("utf-8"))
+        names = git_diff(*revisions, "--name-only", "-z") if base else b""
+        diff_paths = names.decode("utf-8").split("\0")[:-1]
+        staged = git_diff("--cached", base) if base and include_staged else b""
+        files = sorted(set(_changed_files(status)) | set(diff_paths))
         warnings = []
+        if not base:
+            warnings.append("No base commit available. A reviewable patch requires a committed HEAD.")
         if not diff.strip() and not staged.strip():
             warnings.append("No working tree changes detected.")
-        (root / "changes.diff").write_text(diff, encoding="utf-8")
-        (root / "staged.diff").write_text(staged, encoding="utf-8")
+        (root / "changes.diff").write_bytes(diff.encode("utf-8"))
+        (root / "staged.diff").write_bytes(redact_value(staged.decode("utf-8")).encode("utf-8"))
         (root / "git-status.txt").write_text(status, encoding="utf-8")
         (root / "files-changed.txt").write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
         artifact = PatchArtifact(
@@ -41,6 +61,10 @@ class PatchCapture:
             created_at=now_utc(),
             git_branch=branch,
             git_status=status,
+            base_commit=base,
+            diff_sha256=sha256(raw).hexdigest(),
+            diff_paths=diff_paths,
+            staged_sha256=sha256(staged).hexdigest() if staged else None,
             diff_path=str(root / "changes.diff"),
             summary_path=str(root / "summary.md"),
             tests_path=None,

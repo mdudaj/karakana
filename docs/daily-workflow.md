@@ -46,7 +46,23 @@ Use `karakana protocol missing --trace <run-id>` and `karakana protocol attach -
 
 ## Local Review Loop
 
-Patch apply, staging, and commit are dry-run by default and require explicit flags.
+Patch apply and commit require `--write` to change the worktree or Git index.
+Use `--stage` to include staging in the operation. During capture, the default
+diff covers unstaged tracked edits. To review new files, stage them deliberately
+and run `karakana codex capture-diff --include-staged` to capture the combined
+changes against HEAD. Inspect `changes.diff` before committing.
+
+The gate checks the recorded repository, base, patch metadata and exact diff.
+Recapture and review legacy or changed patches. The selected skillpacks remain
+bound to the patch. Missing bound profiles and blocked paths prevent writes.
+For a strict protocol gate, capture with `--project <project> --source-task
+<protocol-trace-id>` and run `patch gate` with `--require-protocol-pass`.
+A trace from another task cannot substitute for a missing link.
+
+A commit must match the reviewed diff. Resolve unrelated staging separately.
+If Git rejects the commit, inspect the failure before retrying. A generated
+Codex task edited after generation must be regenerated from the corrected source.
+A failed explicit execution exits nonzero even if handoff files were created.
 Do not work directly on `main`: create a task branch before editing, open a pull request for the completed work, and squash merge the PR after validation when integration is approved.
 
 ```bash

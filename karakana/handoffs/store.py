@@ -54,6 +54,12 @@ class HandoffStore:
         handoff = items[0]
         project_items = self.list(project=project, limit=1) if skillpack else []
         inherited = project_items[0].completion_notices if project_items else []
+        # A complete newer project snapshot supersedes open attention across
+        # skillpacks, even when the portable copy has no local resolution ledger.
+        if project_items and "completion_notices" in project_items[0].continuation:
+            handoff.completion_notices = [
+                notice for notice in handoff.completion_notices if notice["state"] == "completed"
+            ]
         self.include_current_notices(handoff, inherited)
         return handoff
 
