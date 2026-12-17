@@ -157,7 +157,7 @@ Blocking findings prevent automatic publishing or handoff.
 
 ## Human Review Required
 
-True
+{review.requires_human_review}
 """
 
 

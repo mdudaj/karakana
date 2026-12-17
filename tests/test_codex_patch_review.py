@@ -1,4 +1,4 @@
-from karakana.codex.reviewer import review_patch_text
+from karakana.codex.reviewer import render_patch_review, review_patch_text
 
 
 def test_patch_review_safe_docs_diff_passes():
@@ -44,4 +44,8 @@ def test_karakana_routine_review_guidance_preserves_protected_and_unscoped_gates
     assert "independent technical review" in " ".join(routine.recommended_next_actions)
     assert review_patch_text(docs).requires_human_review
     assert review_patch_text(docs, project="other").requires_human_review
-    assert review_patch_text(docs.replace("hello", "payment"), project="karakana").requires_human_review
+    sensitive = docs.replace("hello", "payment")
+    for diff, expected in ((docs, False), (sensitive, True)):
+        report = review_patch_text(diff, project="karakana")
+        assert report.to_dict()["requires_human_review"] is expected
+        assert render_patch_review(report, diff).split("## Human Review Required")[-1].strip() == str(expected)

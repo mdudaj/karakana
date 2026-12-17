@@ -48,3 +48,7 @@ Ready for implementation. Add a local review queue in the existing private journ
 | unavailable or a 15-minute claim timeout | Assign a different reviewer once. If both attempts fail, report the unavailable review path. Never count a timeout as approval. |
 
 A host without a usable reviewer must try an available authorized alternative or report the concrete capability gap. An unclaimed queue alone never proves dispatch. A host handling a PR outside the adapter must follow the same delegation and escalation policy, recording the reviewer, scope, evidence and verdict in the handoff. Preserve unrelated progress during a hold.
+
+### Repair on an already open PR
+
+Keep the original receipt and review for audit. The M4 adapter deliberately refuses a changed head. The host pushes an authorized fix to the existing task branch, verifies the new head and target directly with GitHub, and delegates a fresh independent review of the full updated diff. Record this direct verdict and its exact scope in the handoff. Never submit it to the previous request or create another PR for the same repair. Recheck the new CI results and repository review requirements before any authorized integration.
