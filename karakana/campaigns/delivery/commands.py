@@ -1,32 +1,16 @@
-"""Local delivery reports. No stores, execution adapters or model calls."""
+"""M1 read-only reports and a separate opt-in M2 command group."""
 
 import json
 from pathlib import Path
 
 import typer
 
+from .inputs import load_input
 from .readiness import evaluate, replay
+from .recovery_commands import app as recovery_app
 
-app = typer.Typer(help="Inspect delivery snapshots without executing work.", no_args_is_help=True)
-
-
-def _unique(pairs):
-    obj = {}
-    for name, value in pairs:
-        if name in obj:
-            raise ValueError("Duplicate JSON field")
-        obj[name] = value
-    return obj
-
-
-def _load(path):
-    if not path.is_file():
-        raise ValueError("Expected a regular JSON file")
-    with path.open("rb") as stream:
-        data = stream.read(2_000_001)
-    if len(data) > 2_000_000:
-        raise ValueError("Snapshot exceeds 2 MB")
-    return json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
+app = typer.Typer(help="Inspect delivery snapshots or manage a local recovery journal.", no_args_is_help=True)
+app.add_typer(recovery_app, name="recovery")
 
 
 def _text(report):
@@ -53,9 +37,9 @@ def _text(report):
 
 def _show(path, as_json, *, restore=False, expect=None):
     try:
-        report = (replay if restore else evaluate)(_load(path))
+        report = (replay if restore else evaluate)(load_input(path))
         encoded = json.dumps(report, sort_keys=True)
-        if expect and encoded != json.dumps(_load(expect), sort_keys=True):
+        if expect and encoded != json.dumps(load_input(expect), sort_keys=True):
             raise ValueError("Replay differs from the expected report")
         typer.echo(encoded if as_json else "\n".join(_text(report)))
     except (OSError, ValueError, RecursionError) as error:

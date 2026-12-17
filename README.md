@@ -86,6 +86,7 @@ See:
 - `docs/workspaces.md`
 - [Backlog campaign simulator](docs/backlog-campaigns.md)
 - [Read-only delivery readiness and Adaptive scheduling](docs/delivery-readiness.md)
+- [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
 - `docs/skill-vs-tool-policy.md`
 
 ## Repository Layout
