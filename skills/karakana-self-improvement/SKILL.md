@@ -63,7 +63,8 @@ Do not use for silent self-modification, production deployment, or unrelated app
 4. Propose small changes with rationale and risk.
 5. Add implementation instructions to the affected memory/skill/doc: what to inspect, what references govern the work, what steps to follow, and how to verify.
 6. Add tests, eval cases, or validators where practical, especially for repeated failure signatures.
-7. Require human review before merge.
+7. Delegate the actual diff and evidence to an independent reviewer agent before merge. Use the [host procedure](../../docs/delivery/2026-12-17-independent-review.md#host-procedure). Reuse the verdict for unchanged inputs while CI runs. Fix in-scope issues and repeat affected review.
+8. Escalate only a concrete decision, missing authority, an explicit human-only gate or exhausted independent review route. Continue authorized work when review and required checks pass.
 
 ## Safety rules
 
@@ -98,7 +99,7 @@ Return proposed updates, rationale, risk level, tests, and review requirements.
 ## Pitfalls
 
 - Do not treat reflection as permission to rewrite behavior silently.
-- Do not apply high-risk changes without human review.
+- Preserve explicit human-only review requirements and approval for high-risk actions. A technical verdict cannot authorize new scope.
 - Do not propose broad rewrites when a small eval or checklist would reduce risk.
 - Do not leave lessons only in `lessons-learned.md` when a skill, project memory, validator, or eval should enforce them.
 

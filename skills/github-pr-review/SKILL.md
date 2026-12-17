@@ -71,6 +71,7 @@ Check whether the change satisfies the original user request, linked issue requi
 3. Check tests and migration/deployment implications.
 4. Report only actionable findings.
 5. Include residual risk when verification is incomplete.
+6. For delegated technical review, claim only if independent of the implementation. Check the actual base and head, diff, acceptance criteria and evidence. Return a specific verdict under the [host procedure](../../docs/delivery/2026-12-17-independent-review.md#host-procedure). Send repairable blockers to the implementer and reserve escalation for decisions or unavailable authority. Non-blocking suggestions do not hold delivery.
 
 ## Safety rules
 

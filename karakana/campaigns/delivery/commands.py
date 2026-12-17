@@ -9,6 +9,7 @@ from .inputs import load_input
 from .preview.commands import preview
 from .proposals import app as proposal_app
 from .pull_request.commands import pr
+from .pull_request.reviews import app as review_app
 from .readiness import evaluate, replay
 from .recovery_commands import app as recovery_app
 
@@ -17,6 +18,7 @@ app.add_typer(recovery_app, name="recovery")
 app.add_typer(proposal_app, name="proposal")
 app.command("preview")(preview)
 app.command("pr")(pr)
+app.add_typer(review_app, name="review")
 
 
 def _text(report):

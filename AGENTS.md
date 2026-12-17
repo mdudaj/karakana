@@ -317,6 +317,21 @@ Generated runtime artifacts under `.karakana/` must not be committed.
 
 ## Code Review
 
+For every implementation PR, delegate technical review to a separate reviewer
+agent with no implementation role. Start the review while checks run. Use a fresh
+context, the exact head and base, the acceptance criteria, diff and evidence.
+For `delivery pr`, consume the local `independent` request according to
+[the review procedure](docs/delivery/2026-12-17-independent-review.md#host-procedure).
+For other PRs, delegate directly and retain the same evidence in the handoff.
+Never accept a worker's self-review or prompt generation as a verdict.
+
+Fix in-scope blockers and obtain fresh review on changed revisions. Reuse a
+valid verdict on unchanged inputs across CI waits and restarts. Escalate only
+a material decision, an unsatisfied human-only requirement, missing authority
+or a review path still unavailable after a separate fallback. Preserve branch
+rules, mandatory checks and scope. Continue authorized integration after review
+and checks pass without another owner prompt.
+
 For code review:
 
 - Flag serious correctness issues.

@@ -123,6 +123,17 @@ def _append(plan, key, source, *, value=True, status="pass", until=None):
     return event
 
 
+def _require_nonworker(db, run, actor):
+    _require(not db.execute("SELECT 1 FROM attempts WHERE run=? AND worker=? COLLATE NOCASE",
+                            (run, actor)).fetchone(), "Workers cannot review their own run")
+
+
+def _require_nonreviewer(state, worker):
+    reviewers = [state["reviewer"], *state.get("review_actors", []),
+                 *state.get("independent", {}).get("attempts", [])]
+    _require(worker.casefold() not in {r.casefold() for r in reviewers if r}, "Reviewer cannot be a worker")
+
+
 def _attempt(db, run, attempt):
     row = db.execute("SELECT * FROM attempts WHERE run=? AND attempt=?", (run, attempt)).fetchone()
     _require(row is not None, "Unknown attempt")
@@ -212,8 +223,7 @@ class Journal(Storage):
                 if state["reviewer"]:
                     role = "technical"
                     _require(actor == state["reviewer"], "Wrong delegated reviewer")
-                _require(not db.execute("SELECT 1 FROM attempts WHERE run=? AND worker=?",
-                                        (run, actor)).fetchone(), "Workers cannot review their own run")
+                _require_nonworker(db, run, actor)
                 actors = state.setdefault("review_actors", [])
                 if actor not in actors:
                     actors.append(actor)
@@ -234,8 +244,7 @@ class Journal(Storage):
             expire(db, now)
             state = load(db, run, now)
             plan = state["plan"]
-            _require(worker != state["reviewer"] and worker not in state.get("review_actors", []),
-                     "Reviewer cannot be a worker")
+            _require_nonreviewer(state, worker)
             report = _project(db, run, state)
             _require(report["queue"], "No eligible operation. Resume to inspect current holds.")
             key = report["queue"][0]
@@ -257,6 +266,7 @@ class Journal(Storage):
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             _require(row["phase"] == "claimed", "Stale or already started attempt")
+            _require_nonreviewer(state, row["worker"])
             report = _project(db, run, state, exclude=attempt)
             _require(row["name"] in report["queue"] and
                      operation_id(run, report["binding"], row["name"]) == row["operation"],

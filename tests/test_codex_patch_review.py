@@ -35,3 +35,21 @@ def test_patch_review_flags_viewflow_state():
     review = review_patch_text(diff, "patch")
 
     assert any(f.finding_type == "viewflow_process_state" for f in review.findings)
+
+
+def test_delegated_pr_policy_does_not_relax_standalone_patch_review():
+    from karakana.codex.reviewer import render_patch_review
+
+    diffs = [
+        "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-old\n+new\n",
+        "diff --git a/karakana/models/router.py b/karakana/models/router.py\n"
+        "--- a/karakana/models/router.py\n+++ b/karakana/models/router.py\n@@ -1 +1 @@\n-old\n+new\n",
+        "diff --git a/karakana/safety/github_writes.py b/karakana/safety/github_writes.py\n"
+        "deleted file mode 100644\n--- a/karakana/safety/github_writes.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n",
+        "diff --git a/karakana/safety/patch.py b/archive.py\nsimilarity index 100%\n"
+        "rename from karakana/safety/patch.py\nrename to archive.py\n",
+    ]
+    for diff in diffs:
+        report = review_patch_text(diff, project="karakana", skillpack="karakana")
+        assert report.to_dict()["requires_human_review"] is True
+        assert render_patch_review(report, diff).endswith("## Human Review Required\n\nTrue\n")
