@@ -7,7 +7,7 @@ REQUESTS = ("page", "roster", "import", "deny", "replay", "conflict")
 STEPS = (*REQUESTS, "stage", "launch", "database", "snapshot", "finish", "process")
 FINDINGS = (
     "runtime", "timeout", "incomplete", "inputs changed", "build", "mutation", "staged artifact",
-    "seed", "page status", "page version", "roster status", "viewer privacy",
+    "seed", "page status", "page version", "roster status", "viewer privacy", "malformed response",
     "coordinator roster", "reviewer roster", "viewer write", "reviewer write",
     "retry receipt", "conflict", "stored people", "audit history", "snapshot",
 )
@@ -65,6 +65,8 @@ def guidance(failure):
     if not failure:
         return None
     finding = failure["finding"]
+    if finding in ("malformed response", "page status", "page version", "roster status"):
+        return "Inspect the HTTP status and response format for this role in the staged service."
     if finding in ("coordinator roster", "reviewer roster", "viewer privacy"):
         return "Compare the role response in roster_v2.py with the independent roster contract."
     if finding in ("stored people", "audit history", "snapshot"):

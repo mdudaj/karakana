@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -12,8 +14,14 @@ from ..checks import fingerprint
 from . import store
 from .events import FAULTS, full_journey, signature, summarize, valid, validate
 
+TIMEOUT = 45
+
 
 def _inputs(root):
+    for package in ("karakana", "tests"):
+        marker = root / package / "__init__.py"
+        if not marker.is_file() or marker.resolve() != marker:
+            raise ValueError("Use a complete checkout with local application and test packages.")
     build = fingerprint(root)
     observer = hashlib.sha256()
     for name in ("tests/roster_contract.py", "tests/roster_runtime.py", "tests/test_harness_upgrade.py"):
@@ -31,14 +39,20 @@ def _execute(root, fault):
         env = dict(PYTHONPATH=str(root), PYTHONPYCACHEPREFIX=scratch + "/cache",
                    TMPDIR=scratch, KARAKANA_LIVE_MODE="false")
         try:
-            result = subprocess.run(
+            with subprocess.Popen(
                 [sys.executable, "-m", "tests.roster_runtime", str(output), fault or ""],
-                cwd=root, env=env, timeout=45, stdin=subprocess.DEVNULL,
+                cwd=root, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
+            ) as observer:
+                try:
+                    code = observer.wait(timeout=TIMEOUT)
+                except BaseException:
+                    # A stuck startup can leave the service blocked before it reads stdin.
+                    os.killpg(observer.pid, signal.SIGKILL)
+                    raise
             valid(output.is_file() and not output.is_symlink() and output.stat().st_size <= store.MAX_BYTES)
             events = validate(json.loads(output.read_bytes()))
-            if result.returncode or (not signature(events) and (fault or not full_journey(events))):
+            if code or (not signature(events) and (fault or not full_journey(events))):
                 return [_failure("incomplete")]
             return events
         except subprocess.TimeoutExpired:

@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import time
 
 import pytest
@@ -160,21 +161,66 @@ def test_malformed_cli_input_fails_closed(checkout):
     assert not (checkout / ".karakana/diagnostics").exists()
 
 
-@pytest.mark.parametrize("fault", ["timeout", "partial", "empty"])
-def test_incomplete_observations_never_pass(checkout, monkeypatch, fault):
-    import subprocess
-    from pathlib import Path
-
-    def simulate(cmd, **kwargs):
-        if fault == "timeout":
-            raise subprocess.TimeoutExpired(cmd, 45)
-        if fault == "partial":
-            events = [dict(phase=phase, step="finish", finding=None, http=0, role=None, ms=1)
-                      for phase in ("baseline", "upgrade", "restore", "retry")]
-            Path(cmd[-2]).write_text(json.dumps(events))
-        return subprocess.CompletedProcess(cmd, 0)
-
-    monkeypatch.setattr(controller.subprocess, "run", simulate)
+@pytest.mark.parametrize("fault", ["partial", "empty"])
+def test_incomplete_observations_never_pass(checkout, fault):
+    events = [dict(phase=phase, step="finish", finding=None, http=0, role=None, ms=1)
+              for phase in ("baseline", "upgrade", "restore", "retry")]
+    script = (f"import sys, pathlib\npathlib.Path(sys.argv[1]).write_text({json.dumps(events)!r})"
+              if fault == "partial" else "")
+    (checkout / "tests/roster_runtime.py").write_text(script)
     failed = controller.diagnose(checkout)
     assert failed["status"] == "failed" and not failed["completed"]
-    assert failed["first_failure"]["finding"] == ("timeout" if fault == "timeout" else "incomplete")
+    assert failed["first_failure"]["finding"] == "incomplete"
+
+
+@pytest.mark.parametrize("package", ["karakana", "tests"])
+def test_partial_checkout_cannot_verify_installed_copy(checkout, package):
+    # Make a healthy second copy available behind the checkout, like a wheel.
+    healthy = Path(__file__).resolve().parents[1]
+    (checkout / "sitecustomize.py").write_text(f"import sys\nsys.path.append({str(healthy)!r})\n")
+    path = checkout / "karakana/campaigns/delivery/preview/roster_v2.py"
+    path.write_text(path.read_text().replace("dict(sorted(totals.items()))", "{}"))
+    failed = cli("diagnose", code=1)
+    assert failed["first_failure"]["finding"] == "coordinator roster"
+    (checkout / package / "__init__.py").unlink()
+    result = CliRunner().invoke(app, ["diagnose", "--verify", failed["run"]])
+    assert result.exit_code == 2 and "checkout" in result.output
+
+
+def test_observer_rejects_preloaded_application(checkout):
+    healthy = Path(__file__).resolve().parents[1]
+    (checkout / "sitecustomize.py").write_text(
+        f"import sys\nsys.path.insert(0, {str(healthy)!r})\nimport karakana\n")
+    result = cli("diagnose", code=1)
+    assert result["first_failure"]["finding"] == "incomplete"
+
+
+@pytest.mark.parametrize("status", [200, 500])
+def test_malformed_response_keeps_http_status(checkout, status):
+    path = checkout / "karakana/campaigns/delivery/preview/roster_v2.py"
+    path.write_text(path.read_text().replace(
+        "self.reply(200, view)", f'self.reply({status}, b"secret-non-json", "text/plain")'))
+    result = cli("diagnose", code=1)
+    assert result["first_failure"] == dict(phase="upgrade", step="roster", role="coordinator",
+                                           http=status, finding="malformed response")
+    assert "response" in result["guidance"]
+    assert "secret-non-json" not in json.dumps(cli("trace", result["run"]))
+
+
+def test_timeout_stops_staged_service(checkout, monkeypatch):
+    import fcntl
+
+    lock = checkout / "startup.lock"
+    path = checkout / "karakana/campaigns/delivery/preview/roster_v2.py"
+    path.write_text(f"""import fcntl, time
+handle = open({str(lock)!r}, 'w')
+fcntl.flock(handle, fcntl.LOCK_EX)
+print('{{', end='', flush=True)
+time.sleep(10)
+""")
+    monkeypatch.setattr(controller, "TIMEOUT", 3)
+    result = cli("diagnose", code=1)
+    assert result["first_failure"]["finding"] == "timeout"
+    # The hung service must have exited even though its parent could not unwind.
+    with lock.open() as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

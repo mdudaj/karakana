@@ -44,7 +44,7 @@ def test_discovery_from_path():
     assert explain("tests/roster_runtime.py") == ("paths", [VISIBILITY.id])
     assert explain("tests/roster_contract.py")[1] == [UPGRADE.id, VISIBILITY.id]
     assert explain(DELIVERY + "preview/roster_v2.py") == ("paths", [UPGRADE.id])
-    assert explain(DELIVERY + "preview/runner.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id, UPGRADE.id])
+    assert explain(DELIVERY + "preview/runner.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id, UPGRADE.id, VISIBILITY.id])
     assert explain(DELIVERY + "release/stage.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id])
     for path in ("karakana/campaigns/manifest.py", DELIVERY + "contract.py", "unknown.py"):
         assert explain(path) == ("full-fallback", [r.id for r in RULES])

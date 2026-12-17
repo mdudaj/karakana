@@ -79,13 +79,16 @@ VISIBILITY = Rule(
     "Inspect event validation and run isolation. Keep acceptance fixtures fixed during verification.",
     tuple("karakana/harness/diagnostics/" + name for name in (
         "__init__.py", "commands.py", "controller.py", "events.py", "store.py",
-    )) + (DIAGNOSTIC_TESTS, "tests/roster_runtime.py", "tests/roster_contract.py", UPGRADE_TESTS),
+    )) + (DELIVERY + "preview/runner.py", DIAGNOSTIC_TESTS, "tests/roster_runtime.py",
+          "tests/roster_contract.py", UPGRADE_TESTS),
     tuple(DIAGNOSTIC_TESTS + "::test_" + name for name in (
         "diagnose_reproduce_and_control", "locate_and_recheck_real_change",
         "concurrent_faults_do_not_mix", "no_raw_payloads_or_exception_text",
         "retention_and_id_binding", "unsafe_storage", "incomplete_observations_never_pass",
+        "partial_checkout_cannot_verify_installed_copy", "malformed_response_keeps_http_status",
+        "timeout_stops_staged_service", "observer_rejects_preloaded_application",
     )),
-    (1, 1, 1, 1, 1, 1, 3),
+    (1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY)
 

@@ -20,7 +20,7 @@ Implement the CLI, bounded store and summary in karakana/harness and the indepen
 
 ## Operator guide
 
-Run in a trusted Karakana development checkout with the development dependencies installed. These commands execute the checkout's application and independent test observer in a fresh Python process. They use the disposable H3 sample and loopback services only. They do not inspect live traffic or change the release journal.
+Run in a trusted Karakana development checkout with the development dependencies installed. These commands execute the checkout's application and independent test observer in a fresh Python process. Both local package markers must exist. The observer checks the loaded application and fixture paths against this checkout before starting. The commands use the disposable H3 sample and loopback services only. They do not inspect live traffic or change the release journal.
 
 ```bash
 karakana harness diagnose --json
@@ -30,14 +30,14 @@ karakana harness diagnose --verify RUN_ID
 ```
 
 1. Run `diagnose` against the current build. Save its run ID. The summary includes elapsed time, request and launch counts, expected denials, the slowest request, per-phase timings, completed phases and the first failure. The phase timings sum observed operations and exclude orchestration overhead.
-2. Inspect that exact ID. The ordered event log groups staging, launch, database, HTTP and shutdown observations by phase. A 403 on an expected write denial or a 409 on a conflicting retry can be correct. A 200 response with the wrong roster can fail. Use the named observation and role to narrow the fault before editing.
+2. Inspect that exact ID. The ordered event log groups staging, launch, database, HTTP and shutdown observations by phase. A 403 on an expected write denial or a 409 on a conflicting retry can be correct. A 200 response with the wrong roster can fail. A malformed JSON response preserves the HTTP status and omits the body. Use the named observation and role to narrow the fault before editing.
 3. Reproduce on the original checkout. A separate run compares the first failure's phase, operation, role, status code and observation. Different timings are expected. If the checkout changed, use the original revision or proceed to verification after repairing the application.
 4. Verify a failed run after the fix. The three independent observer files must match the original. Compare the new status, input fingerprint and completed phases. A changed build requires normal engineering checks and independent review. This command cannot certify a repair or authorize a release.
 5. Run `karakana harness check` on the result. To check the diagnostic behavior alone use `karakana harness check tests/roster_runtime.py`.
 
 For a training failure try `karakana harness diagnose --fault viewer-leak`. Other choices are `wrong-groups`, `wrong-receipt` and `changed-row`. Reproduction keeps the injected fault. Verification omits it and labels the new run `control`. An injected failure remains failed even after successful V1 restoration and V2 retry. Verification of a real failure reports `changed-build` or `rechecked`. Inspect the status separately from that label.
 
-A healthy diagnosis exits 0. A failed diagnosis or divergent reproduction exits 1. Invalid input, stale prerequisites and unavailable evidence exit 2. Reading a stored failed trace succeeds when its record is valid. A run can take up to 45 seconds before the observer times out. Missing or malformed evidence cannot give a passing diagnosis.
+A healthy diagnosis exits 0. A failed diagnosis or divergent reproduction exits 1. Invalid input, stale prerequisites and unavailable evidence exit 2. Reading a stored failed trace succeeds when its record is valid. A run can take up to 45 seconds before the observer times out. The timeout terminates its private process group, including a service stuck during startup. Missing or malformed evidence cannot give a passing diagnosis.
 
 ## Privacy and retention
 

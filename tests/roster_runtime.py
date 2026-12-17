@@ -9,7 +9,7 @@ import time
 
 from karakana.campaigns.delivery.preview import runner, teams
 from karakana.harness.diagnostics.events import FINDINGS
-from tests.roster_contract import CSV, Mismatch, database, expect, fetch, observe
+from tests.roster_contract import CSV, MalformedResponse, Mismatch, database, expect, fetch, observe
 from tests.test_harness_upgrade import MUTATIONS, V1, sha, stage
 
 
@@ -41,7 +41,11 @@ class Journey:
         else:
             step = "page" if path == "/" else "roster"
         self.start(step, role)
-        status, body = fetch(port, path, data)
+        try:
+            status, body = fetch(port, path, data)
+        except MalformedResponse as error:
+            self.end(error.status, "malformed response")
+            raise
         self.end(status)
         return status, body
 
@@ -52,7 +56,8 @@ class Journey:
             stage(root, files, source)
             self.end()
             self.start("launch")
-            with runner.server(root) as ports:
+            # Stay in the observer's private process group for timeout cleanup.
+            with runner.server(root, start_new_session=False) as ports:
                 self.end()
                 self.roles = {port: role for role, port in ports.items()}
                 self.seeding = phase == "baseline"
@@ -110,6 +115,11 @@ class Journey:
 
 
 if __name__ == "__main__":
+    for name in (__spec__.name, runner.__name__, teams.__name__, "tests.roster_contract",
+                 "tests.test_harness_upgrade", "karakana.harness.diagnostics.events"):
+        origin = __file__ if name == __spec__.name else sys.modules[name].__file__
+        if Path(origin).resolve() != Path.cwd().joinpath(*name.split(".")).with_suffix(".py"):
+            sys.exit(1)
     journey = Journey(Path(sys.argv[1]))
     with TemporaryDirectory(prefix="roster-") as directory:
         try:
