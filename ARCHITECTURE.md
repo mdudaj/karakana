@@ -12,17 +12,17 @@ Karakana turns a project request into an evidence-backed delivery decision. A pr
 | Planning and execution | agents, models, codex, patch, safety and tools | Routing and generated plans cannot authorize effects. Keep provider calls behind explicit execution boundaries. |
 | Evidence and improvement | traces, evals, dogfood and improvement | Redact private data. Review proposed changes independently. |
 | Delivery | campaigns/delivery and its commands | Separate a prediction, a journaled operation and an observed outcome. |
-| Engineering checks | harness/rules.py and tests | Give each critical rule a reason, example, corrective action and independent counterexample. |
+| Engineering checks | [harness/rules.py](karakana/harness/rules.py) and tests | Give each critical rule a reason, example, corrective action and independent counterexample. |
 
 ## Trace a delivery change
 
-1. **Decide.** The CLI loads input. In campaigns/delivery, contract validates the snapshot. selection chooses context and work. readiness.evaluate computes the next step. replay checks repeated and reordered events. These three decision modules use supplied facts only. Use the snapshot's now field. Never read the host clock, acquire a lock, read a file or contact a provider to make these decisions.
+1. **Decide.** The CLI loads input. In campaigns/delivery, contract validates the snapshot. selection chooses context and work. [readiness.evaluate](karakana/campaigns/delivery/readiness.py) computes the next step. replay checks repeated and reordered events. These three decision modules use supplied facts only. Use the snapshot's now field. Never read the host clock, acquire a lock, read a file or contact a provider to make these decisions.
 2. **Act within authority.** journal.Storage owns the private SQLite transaction boundary. recovery tracks claims, effects and receipts. preview starts disposable applications. pull_request handles publication and independent review. integration checks ordered merges. release qualifies disposable roster builds. These controllers own real time and effect checks. The top-level karakana/release package handles separate project release preparation.
 3. **Observe.** preview/runner.py checks HTTP responses and stored records independently. release/stage.py verifies recovery and monitors the running candidate. Check the current grant before each service request and launch. A successful restore alone cannot qualify a failed candidate. Never turn learning advice into operational authority.
 
 ## Find a rule before editing
 
-Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all five rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release, runtime diagnosis and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all five rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
 
 
 ## Verify a version change
@@ -43,3 +43,10 @@ fresh disposable service. harness/diagnostics validates the bounded event log
 and isolates each run from task traces and release authority. See the
 [diagnostic guide](docs/delivery/2026-12-17-h4-runtime-visibility.md#operator-guide)
 for reproduction and verification.
+
+## Maintain the engineering guides and checks
+
+Run `karakana harness maintain` before review. The [maintenance guide](docs/delivery/2026-12-17-h5-maintenance.md#operator-guide)
+explains how to repair a stale reference or lost check. The read-only scan compares
+the rule index with the [reviewed expectations](karakana/harness/maintenance/expectations.py).
+The full test suite runs the same scan on every pull request.

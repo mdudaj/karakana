@@ -10,7 +10,7 @@ import typer
 from .diagnostics.commands import diagnose, trace
 from .rules import select
 
-app = typer.Typer(help="Inspect engineering rules, run checks and diagnose a roster upgrade.", no_args_is_help=True)
+app = typer.Typer(help="Inspect engineering rules, check for drift and diagnose a roster upgrade.", no_args_is_help=True)
 app.command("diagnose")(diagnose)
 app.command("trace")(trace)
 
@@ -94,6 +94,32 @@ def check(path: Path | None = typer.Argument(None, help="Repository-relative fil
             typer.echo(f"{failure['id']}  {failure['location']}\n{failure['reason']}")
             typer.echo(f"Repair   {failure['repair']}\nRerun    {failure['rerun']}")
     if result["failures"]:
+        raise typer.Exit(1)
+
+
+@app.command()
+def maintain(as_json: bool = typer.Option(False, "--json")):
+    """Find drift in local engineering guidance and checks. Propose repairs without editing."""
+    from typer.main import get_command
+    from .maintenance import scan
+
+    try:
+        result = scan(Path.cwd(), get_command(app).commands)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise typer.BadParameter("Use a complete development checkout with the dev dependencies.") from exc
+    if as_json:
+        typer.echo(json.dumps(result, sort_keys=True))
+    else:
+        typer.echo(f"Maintenance  {result['status']}  ·  {result['rules']} rules  ·  "
+                   f"{result['minimum_cases']} minimum cases")
+        if proposal := result["proposal"]:
+            typer.echo("Proposed repairs")
+            for item in result["findings"]:
+                line = f":{item['line']}" if item["line"] else ""
+                typer.echo(f"{item['path']}{line}  {item['reason']}\n  {item['repair']}")
+            typer.echo("Verify\n  " + "\n  ".join(proposal["verify"]))
+            typer.echo(proposal["review"])
+    if result["findings"]:
         raise typer.Exit(1)
 
 
