@@ -65,7 +65,7 @@ karakana delivery proposal show PROPOSAL_ID
 karakana delivery proposal reject PROPOSAL_ID --reason insufficient-evidence
 ```
 
-Use one to twenty distinct completed local roster runs. Creation verifies paired receipts, draft provenance, current guidance and candidate, then exercises topic changes and foreign context exclusion. Multiple runs still represent one synthetic scenario. Review the proposed instruction, evidence, limitations and regression results in the rendered Markdown. The proposal and decision are separate append-only journal events. Different versions coexist and concurrent decisions cannot overwrite each other. No proposal content enters a product PR, active memory or a completion gate. Learning stays off by default. No shared publication or approval path is enabled.
+Use one to twenty distinct completed local roster runs. Creation verifies paired receipts, draft provenance, current guidance and candidate, then exercises topic changes and foreign context exclusion. Multiple runs still represent one synthetic scenario. Review the proposed instruction, evidence, limitations and regression results in the rendered Markdown. The proposal and decision are separate append-only journal events. Different versions coexist and concurrent decisions cannot overwrite each other. No proposal content enters a product PR, active memory or a completion gate. Learning stays off by default. For the later private, separately reviewed publication and rollback path see [M5](2026-12-17-m5-integration.md#private-guidance-publication).
 
 ### Verification
 

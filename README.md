@@ -38,6 +38,7 @@ karakana delivery pr --help
 karakana delivery integrate --help
 karakana delivery review --help
 karakana delivery proposal --help
+karakana delivery proposal active --project roster
 karakana memory list-projects
 karakana memory validate --project karakana
 karakana memory show --project karakana
