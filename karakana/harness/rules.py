@@ -117,7 +117,34 @@ CAPABILITY = Rule(
     )),
     (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 12, 5, 1, 1, 3, 2, 12),
 )
-RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
+INTEGRATION_TESTS = "tests/test_integration_recovery.py"
+INTEGRATION = Rule(
+    "integration-recovery", "Publication and integration controllers",
+    "Recover only the authorized operation and confirm external effects before advancing.",
+    "A lost response can follow a successful create, review claim or squash.",
+    "After a squash interruption verify the exact marker, PR, parent, tree and target before a successor.",
+    "Keep the journal. Inspect delivery recovery history RUN_ID and reconcile against the approved input.",
+    tuple(DELIVERY + path for path in (
+        "continuation.py", "journal.py", "recovery.py", "pull_request/commands.py", "pull_request/controller.py",
+        "pull_request/github.py", "pull_request/reviews.py", "integration/commands.py", "integration/controller.py",
+        "integration/remote.py", "integration/roster.py",
+    )) + (INTEGRATION_TESTS, "tests/integration_provider.py", "tests/test_delivery_pr.py",
+          "tests/test_delivery_integration.py", "docs/examples/pr-roster.py"),
+    tuple(INTEGRATION_TESTS + "::test_" + name for name in (
+        "controller_loss", "uncertain_create_blocks_new_outcome", "watch_exposes_delegation",
+        "changed_input_before_replacement", "active_writer_fence", "prior_completion_requires_authority",
+        "prior_withdrawal_stops_successor", "damaged_records_cannot_authorize_replay",
+        "claim_recovery_does_not_extend_lease", "bounded_replacement", "watch_recovers_receipt_read",
+        "all_predecessor_gates_remain_required", "legacy_unknown_branch_holds_new_publication",
+        "missing_confirmed_pr_holds_replacement", "launcher_termination_stops_dispatch",
+        "review_guard_rollback", "interrupted_observer_pins_first_identity", "creation_receipt_must_match_lookup",
+    )) + ("tests/test_delivery_integration.py::test_reconcile_before_retry",
+          "tests/test_delivery_integration.py::test_wrong_receipt_holds_successor",
+          "tests/test_delivery_integration.py::test_human_policy_requires_actual_current_head_opinion",
+          "tests/test_delivery_pr.py::test_no_self_review"),
+    (7, 1, 1, 1, 1, 4, 1, 7, 1, 4, 1, 6, 2, 1, 2, 1, 10, 1, 3, 4, 1, 5),
+)
+RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION)
 
 
 def select(paths):

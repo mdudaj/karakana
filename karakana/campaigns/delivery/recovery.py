@@ -9,7 +9,7 @@ from karakana.traces.schemas import redact_value
 
 from ..manifest import digest, packed
 from .contract import SOURCE, _fields, _name, _number, _require
-from .journal import Storage, expire, load, log, operation_id, save
+from .journal import Storage, expire, load, log, operation_id, protect, save
 from .readiness import evaluate
 from .selection import _locks
 
@@ -117,6 +117,10 @@ def _advance(db, run, state, *, root=None):
                           ready_to_finish=False, wake_on=report["checkpoints"])
         report["ready_unattended"] = bool(not report["holds"] and not report["reconcile"]
                                            and report["next"] in ("work", "verify"))
+    if state.get("publication") and not report["holds"] and not {"monitor", "recovery"} <= set(state["plan"]["ready"]):
+        report["holds"]["all"] = "publication-checkpoints"
+        report.update(next="hold", queue=[], selected=[], ready_to_start=False, ready_unattended=False,
+                      ready_to_finish=False, wake_on=report["checkpoints"])
     notice = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()[0]
     if report["ready_to_finish"] and not notice:
         notice = operation_id(run, report["binding"], "complete")
@@ -160,6 +164,7 @@ def _attempt(db, run, attempt):
 
 class Journal(Storage):
     managed_preview = False
+    publication = False
 
     def _record(self, db, run, state):
         return _advance(db, run, state, root=self.path.parents[2])
@@ -169,6 +174,7 @@ class Journal(Storage):
 
     def _owned_state(self, db, run, now):
         state = load(db, run, now)
+        _require(bool(state.get("publication")) == self.publication, "Use the original publication controller")
         _require(state.get("managed_preview", False) == self.managed_preview
                  and (state["plan"]["target"]["environment"] == "capability-preview") == self.managed_preview,
                  "Only the built-in Preview controller may supply these receipts")
@@ -199,11 +205,16 @@ class Journal(Storage):
             if existing:
                 _require(existing["seed"] == seed, "Already started with different inputs. Resume this outcome.")
                 state = load(db, run, now)
+                _require(bool(state.get("publication")) == self.publication,
+                         "Use the original journal controller. Inspect earlier PRs before migrating.")
             else:
                 admitted_at = plan["now"]
                 plan["now"] = now
                 state = {"plan": plan, "reviewer": reviewer, "generation": 1, "managed_preview": self.managed_preview,
                          "prior_spend": _spent(db), "bindings": [seal], "exhausted": []}
+                if self.publication:
+                    protect(db, run)
+                    state["publication"] = True
                 metadata = {}
                 if self.managed_preview:
                     state["preview"] = dict(version=1, learning=learning, trials={}, width=0,

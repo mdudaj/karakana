@@ -7,7 +7,7 @@ import time
 from ...manifest import digest
 from ...supervisor import _lock
 from ..contract import _fields, _name, _names, _number, _require
-from ..journal import Storage, load, log, operation_id
+from ..journal import Storage, check_publications, load, log, operation_id
 from ..pull_request import github
 from ..pull_request.controller import deliver, inspect
 from ..readiness import evaluate
@@ -51,6 +51,7 @@ def _scope(plan):
 
 
 def _record(db, run, now, group, event, **fields):
+    load(db, run, now)
     log(db, run, now, "integration", group=group, event=event, **fields)
     db.execute("UPDATE runs SET last_tick=? WHERE id=?", (now, run))
 
@@ -58,8 +59,9 @@ def _record(db, run, now, group, event, **fields):
 def _progress(store, plan):
     merged, pending, outcome = [], None, None
     unresolved = set()
-    with store.transaction() as (db, _):
-        rows = db.execute("SELECT detail FROM history WHERE action='integration' ORDER BY seq")
+    with store.transaction() as (db, now):
+        check_publications(db, now)
+        rows = db.execute("SELECT run,detail FROM history WHERE action='integration' ORDER BY seq")
         for row in rows:
             item = json.loads(row["detail"])
             if item["group"] != plan["group"]:
@@ -68,30 +70,48 @@ def _progress(store, plan):
                 elif item["event"] == "verified":
                     unresolved.discard(item["operation"])
                 continue
+            _require(load(db, row["run"], now).get("publication"),
+                     "Unsealed integration history. Inspect the original journal.")
             if item["event"] == "intent":
                 index = len(merged)
-                _require(index < len(plan["candidates"]) and item["scope"] == _scope(plan)
+                _require(not pending and not outcome and index < len(plan["candidates"]) and item["scope"] == _scope(plan)
                          and item["candidate"] == digest(plan["candidates"][index]),
                          "Existing integration group has different scope or candidate history")
                 pending = item
             elif item["event"] == "verified":
+                _require(pending and item["operation"] == pending["operation"], "Unmatched squash receipt")
                 merged.append(pending | {"sha": item["sha"]})
                 pending = None
             else:
+                _require(not outcome and item["event"] == "complete" and len(merged) == len(plan["branches"])
+                         and item["notice"] == digest([_scope(plan), [m["sha"] for m in merged], item["journey"]]),
+                         "Unmatched integration completion")
                 outcome = item
     _require(not unresolved, "Reconcile another pending integration on this target first")
     return merged, pending, outcome
 
 
-def _admit(store, plan, index, root, guard):
+def _authorized(db, now, merged):
+    for item in merged:
+        state = load(db, item["publication"], now)
+        publication = state["plan"]
+        _require(not evaluate(publication)["holds"]
+                 and {"monitor", "recovery"} <= set(publication["ready"])
+                 and {"preview", "publish"} <= set(publication["grants"])
+                 and state.get("publication"), "Grant changed during verification")
+
+
+def _admit(store, plan, index, root, guard, merged):
     entry = plan["candidates"][index]
     spec = entry["spec"]
-    report = deliver(root, spec, monitor=True, clock=store.clock)
+    report = deliver(root, spec, monitor=True, clock=store.clock, recover=True)
+    if report.get("independent") and report["independent"]["action"] in ("delegate", "repair", "escalate"):
+        return None, dict(status=report["independent"]["action"], run=report["run"], independent=report["independent"])
     if report["status"] != "complete":
-        return None, report["status"]
+        return None, dict(status=report["status"], run=report["run"], independent=report["independent"])
     decision = report["independent"]
     if plan["review"] == "independent" and (not decision or decision["action"] != "passed"):
-        return None, decision["action"] if decision else "hold"
+        return None, dict(status=decision["action"] if decision else "hold", run=report["run"], independent=decision)
     run, target = report["run"], report["target"]
     tree = roster.tree(root, target["base"], target["head"])
     roster.verify(root, tree)
@@ -105,7 +125,9 @@ def _admit(store, plan, index, root, guard):
                   scope=_scope(plan), candidate=digest(entry), operation=digest([_scope(plan), entry]))
     with store.transaction() as (db, now):
         state = load(db, run, now)
+        _authorized(db, now, merged)
         current = evaluate(state["plan"])
+        _require(state["remote_pr"] == github.identity(pr), "PR identity changed before integration")
         _require(current["ready_to_finish"] and current["binding"] == report["binding"]
                  and {"monitor", "recovery"} <= set(state["plan"]["ready"])
                  and state.get("pr_confirmed") and now < plan["valid_until"] and guard(),
@@ -115,6 +137,7 @@ def _admit(store, plan, index, root, guard):
                      and decision["request"] == digest([run, report["binding"], pr["number"], pr["author"]["login"]]),
                      "Independent review no longer matches")
         _record(db, run, now, plan["group"], "intent", **intent)
+    _require(guard(), "Integration input changed or launcher stopped after intent")
     try:
         remote.squash(intent)
     except github.Unavailable:
@@ -133,15 +156,20 @@ def _advance(store, root, plan, guard):
         _require(target["base"] == previous, "Reverify the successor against the preceding squash")
         if pending is None:
             _require(store.clock() < plan["valid_until"] and guard(), "Integration grant expired or withdrawn")
-            pending, reason = _admit(store, plan, index, root, guard)
+            if merged:
+                with store.transaction() as (db, now):
+                    _authorized(db, now, merged)
+            pending, reason = _admit(store, plan, index, root, guard, merged)
             if not pending:
-                return dict(status=reason, branch=plan["branches"][index],
-                            merged=[r["sha"] for r in merged])
+                return reason | dict(branch=plan["branches"][index], merged=[r["sha"] for r in merged])
         sha = remote.receipt(plan, pending)
         with store.transaction() as (db, now):
             _record(db, pending["publication"], now, plan["group"], "verified", sha=sha, operation=pending["operation"])
         merged.append(pending | {"sha": sha})
         pending = None
+    with store.transaction() as (db, now):
+        _require(now < plan["valid_until"] and guard(), "Integration grant expired or withdrawn")
+        _authorized(db, now, merged)
     shas = [r["sha"] for r in merged]
     if len(merged) < len(plan["branches"]):
         return dict(status="partial", merged=shas, branch=plan["branches"][len(merged)])
@@ -152,9 +180,8 @@ def _advance(store, root, plan, guard):
         _require(remote.receipt(plan, last) == last["sha"], "Target changed during combined verification")
         outcome = dict(notice=digest([_scope(plan), shas, journey]), journey=journey)
         with store.transaction() as (db, now):
-            state = load(db, last["publication"], now)
-            _require(now < plan["valid_until"] and guard() and state["plan"]["state"] == "active"
-                     and {"monitor", "recovery"} <= set(state["plan"]["ready"]),
+            _authorized(db, now, merged)
+            _require(now < plan["valid_until"] and guard(),
                      "Grant changed during verification")
             _record(db, last["publication"], now, plan["group"], "complete", **outcome)
     return dict(status="complete", merged=shas, notice=outcome["notice"], journey=outcome["journey"])
@@ -176,7 +203,13 @@ def integrate(root, plan, *, apply=None, watch=0, guard=lambda: True, clock=time
     while True:
         with _lock(store.path.parent / "integration.lock") as lock:
             _require(lock is not None, "Another integration writer is active")
-            result = _advance(store, root, plan, guard)
+            try:
+                result = _advance(store, root, plan, guard)
+            except github.Unavailable:
+                if time.monotonic() >= deadline:
+                    raise
+                # The next pass reloads committed intent before any admission.
+                result = dict(status="waiting", reason="Provider unavailable")
         remaining = deadline - time.monotonic()
         if result["status"] not in ("waiting", "reviewing") or remaining <= 0:
             return result

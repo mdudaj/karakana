@@ -13,7 +13,6 @@ from karakana.traces.schemas import redact_value
 
 from ...manifest import digest
 from ..contract import _fields, _name, _require
-from ..inputs import load_input
 from ..journal import Storage, load, log, save
 from ..readiness import evaluate
 from ..recovery import _require_nonworker
@@ -79,7 +78,7 @@ def _current(db, run, now):
     plan = state["plan"]
     request = state.get("independent")
     report = evaluate(plan)
-    _require(request and state.get("pr_confirmed") and plan["review"] == "automated" and not report["holds"]
+    _require(state.get("publication") and request and state.get("pr_confirmed") and plan["review"] == "automated" and not report["holds"]
              and state["github"]["binding"] == report["binding"]
              and report["proof"]["pr"]["status"] == "pass"
              and {"monitor", "recovery"} <= set(plan["ready"]),
@@ -90,11 +89,14 @@ def _current(db, run, now):
 
 
 class Reviews(Storage):
-    def claim(self, run, actor):
+    def claim(self, run, actor, *, guard=lambda: True):
         _name(actor)
         with self.transaction() as (db, now):
             state, request = _current(db, run, now)
             _expire(db, run, now, request)
+            if request.get("ticket", {}).get("actor") == actor:
+                # Recover a lost claim response without extending the lease.
+                return _status(request)
             excluded = request["excluded"] + request["attempts"]
             _require(_route(request) == "delegate", "No unclaimed review. Refresh the PR report.")
             _require(actor.casefold() not in {name.casefold() for name in excluded},
@@ -103,11 +105,12 @@ class Reviews(Storage):
             ticket = dict(actor=actor, attempt=uuid4().hex, until=min(now + 900, state["plan"]["valid_until"]))
             request["ticket"] = ticket
             request["attempts"].append(actor)
+            _require(guard(), "Reviewer launcher stopped")
             log(db, run, now, "review-claim", request=request["request"], **ticket)
             save(db, run, now, state)
             return _status(request)
 
-    def submit(self, run, reply):
+    def submit(self, run, reply, *, guard=lambda: True):
         _fields(reply, "request actor attempt head base verdict evidence")
         verdict = reply["verdict"]
         _require(verdict in ("pass", "repair", "decision", "authority", "unavailable"),
@@ -130,6 +133,7 @@ class Reviews(Storage):
                 request["unavailable"] = reply
             else:
                 request["result"] = reply
+            _require(guard(), "Reviewer input changed or launcher stopped")
             log(db, run, now, "review-result", **reply)
             save(db, run, now, state)
             return _status(request)
@@ -137,8 +141,8 @@ class Reviews(Storage):
 
 def _call(run, actor=None, reply=None):
     try:
-        reviews = Reviews(Path.cwd())
-        result = reviews.submit(run, load_input(reply)) if reply else reviews.claim(run, actor)
+        from ..continuation import supervise
+        result = supervise(Path.cwd(), "submit" if reply else "claim", path=reply, run=run, actor=actor)
         typer.echo(json.dumps(result, sort_keys=True))
     except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:
         typer.echo(f"Review held. {exc}", err=True)

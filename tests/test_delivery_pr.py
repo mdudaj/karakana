@@ -469,7 +469,9 @@ def test_existing_conflicting_worker_history_blocks_review_and_replay(desk):
     run = refresh()["run"]
     claim = journal.claim(run, "reader")
     # Simulate a conflict recorded by a previous client before the role fence.
-    with journal.transaction() as (db, _):
+    from karakana.campaigns.delivery.journal import load
+    with journal.transaction() as (db, now):
+        load(db, run, now)
         db.execute("UPDATE attempts SET worker='READER' WHERE run=?", (run,))
     with pytest.raises(ValueError, match="Workers cannot review"):
         journal.submit(run, reply(claim))
