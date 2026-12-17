@@ -99,7 +99,7 @@ def _project(db, run, state, *, exclude=None):
 def _advance(db, run, state, *, root=None):
     now = state["plan"]["now"]
     report = _project(db, run, state)
-    if state.get("managed_preview"):
+    if state.get("managed_preview") or report["target"]["environment"] == "capability-preview":
         from .preview.catalog import current
         from .preview.progress import consistent
         if root is None or not current(report["target"], root):
@@ -169,7 +169,8 @@ class Journal(Storage):
 
     def _owned_state(self, db, run, now):
         state = load(db, run, now)
-        _require(state.get("managed_preview", False) == self.managed_preview,
+        _require(state.get("managed_preview", False) == self.managed_preview
+                 and (state["plan"]["target"]["environment"] == "capability-preview") == self.managed_preview,
                  "Only the built-in Preview controller may supply these receipts")
         return state
 
@@ -199,17 +200,19 @@ class Journal(Storage):
                 _require(existing["seed"] == seed, "Already started with different inputs. Resume this outcome.")
                 state = load(db, run, now)
             else:
+                admitted_at = plan["now"]
                 plan["now"] = now
                 state = {"plan": plan, "reviewer": reviewer, "generation": 1, "managed_preview": self.managed_preview,
                          "prior_spend": _spent(db), "bindings": [seal], "exhausted": []}
+                metadata = {}
                 if self.managed_preview:
-                    from .preview.progress import configuration
                     state["preview"] = dict(version=1, learning=learning, trials={}, width=0,
-                                            configuration=configuration(plan, learning))
+                                            admitted_at=admitted_at)
+                    metadata = dict(prior_spend=state["prior_spend"])
                 db.execute("INSERT INTO runs(id,seed,state,last_tick) VALUES(?,?,?,?)",
                            (run, seed, packed(state), now))
                 log(db, run, now, "start", target=target, seed=seed, owner=plan["owner"],
-                    binding=evaluate(plan)["binding"], reviewer=reviewer)
+                    binding=evaluate(plan)["binding"], reviewer=reviewer, **metadata)
             return self._record(db, run, state)
 
     def resume(self, run):

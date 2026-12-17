@@ -29,7 +29,7 @@ def test_real_pilot_passes_and_path_selection_matches_guidance(checkout):
     result = CliRunner().invoke(app, ["check", "--json"])
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout)
-    assert report["passed"] >= 160 and not report["failures"]
+    assert report["passed"] >= 172 and not report["failures"]
     assert report["rules"] == [rule.id for rule in RULES]
     assert report["fingerprint"] == checks.fingerprint(checkout)
 

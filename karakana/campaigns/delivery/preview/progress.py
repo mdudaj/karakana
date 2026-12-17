@@ -6,6 +6,7 @@ import sys
 from ...manifest import digest, packed
 from ..journal import expire, log, operation_id
 from ..recovery import Journal
+from ..selection import _locks
 from .catalog import CAPABILITIES, ROSTER
 from .runner import require
 
@@ -18,8 +19,54 @@ def valid_result(spec, result):
     return isinstance(result, dict) and packed(result) == packed(expected)
 
 
-def configuration(plan, learning):
-    return digest([plan["strategy"], plan["valid_until"], plan["context"], learning])
+def _authorized_plan(db, run, state, binding, history):
+    """Rebuild the admitted fixed plan, applying only recorded authority changes and spend."""
+    from .controller import _plan
+
+    saved, plan = state["preview"], state["plan"]
+    target = plan["target"]
+    if type(saved.get("admitted_at")) is not int or not history:
+        return False
+    expected = _plan(CAPABILITIES[target["project"]], plan["strategy"], target["head"], target["base"],
+                     outcome=target["outcome"], admitted_at=saved["admitted_at"])
+    seed = digest([expected, None, saved["learning"]])
+    stored, = db.execute("SELECT seed FROM runs WHERE id=?", (run,)).fetchone()
+    start = dict(seed=seed, target=expected["target"], owner=expected["owner"], reviewer=None,
+                 binding=binding, prior_spend=state["prior_spend"])
+    if seed != stored or history[0] != ("start", start):
+        return False
+    generation, width = 1, 0
+    tasks = {task["id"]: task for task in expected["tasks"]}
+    spent = set()
+    for action, entry in history[1:]:
+        if action == "start":
+            return False
+        if action == "dispatch":
+            width = max(width, entry["width"])
+        if action == "intent":
+            if entry["operation"] in spent or expected["state"] != "active" or not expected["grants"]:
+                return False
+            spent.add(entry["operation"])
+            expected["capacity"]["budget"] -= 1
+        if action != "control":
+            continue
+        generation += 1
+        change = entry["change"]
+        if (entry["generation"] != generation or expected["state"] in ("revoked", "cancelled")
+                or not set(change.get("grants", ())) <= set(expected["grants"])):
+            return False
+        for key in ("state", "grants", "ready"):
+            if key in change:
+                expected[key] = change[key]
+        for name, reason in change.get("blocked", {}).items():
+            if reason is None:
+                tasks[name].pop("blocked", None)
+            else:
+                tasks[name]["blocked"] = reason
+    # The journal supplies the clock. Events are independently matched below.
+    expected.update(now=plan["now"], events=plan["events"])
+    return (generation == state["generation"] and width == saved["width"] and not state["exhausted"]
+            and state["bindings"] == [binding] and packed(expected) == packed(plan))
 
 
 def _observations_match(db, run, plan, observations):
@@ -38,13 +85,18 @@ def _observations_match(db, run, plan, observations):
     return True
 
 
-def _intact_history(db, run, binding, saved, plan):
+def _intact_history(db, run, binding, state):
     """Refuse to reclaim any reservation if durable intent and live rows disagree."""
+    plan, saved = state["plan"], state["preview"]
+    history = [(action, json.loads(raw)) for action, raw in
+               db.execute("SELECT action,detail FROM history WHERE run=? ORDER BY seq", (run,))]
+    if not _authorized_plan(db, run, state, binding, history):
+        return False
+    tasks = {"task." + t["id"]: t for t in plan["tasks"]}
     phases, verified, completions, observations = {}, {}, [], []
     task_events = []
     attempts = {row["attempt"]: row for row in db.execute("SELECT * FROM attempts WHERE run=?", (run,))}
-    for action, raw in db.execute("SELECT action,detail FROM history WHERE run=? ORDER BY seq", (run,)):
-        detail = json.loads(raw)
+    for action, detail in history:
         if action == "observe":
             observations.append(detail)
         if action == "complete":
@@ -64,6 +116,10 @@ def _intact_history(db, run, binding, saved, plan):
         if row["operation"] != detail.get("operation") or row["operation"] != operation_id(run, binding, row["name"]):
             return False
         if action == "claim" and phase is None and detail.get("key") == row["name"]:
+            task = tasks[row["name"]]
+            if (row["expires"] != detail["expires"] or row["worker"] != detail["worker"]
+                    or row["cost"] != task["cost"] or row["locks"] != packed(sorted(_locks(task)))):
+                return False
             phases[attempt] = "claimed"
         elif action == "expired" and phase == "claimed":
             phases[attempt] = "expired"
@@ -104,12 +160,20 @@ def _intact_history(db, run, binding, saved, plan):
 
 
 def consistent(db, run, state, status):
+    try:
+        return _consistent(db, run, state, status)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        # Malformed history cannot authorize recovery.
+        return False
+
+
+def _consistent(db, run, state, status):
     """Check receipts in both directions, including when a generic reader asks for readiness."""
     plan, target = state["plan"], status["target"]
     spec = CAPABILITIES[target["project"]]
     saved = state.get("preview")
     if (not isinstance(saved, dict) or saved.get("version") != 1 or type(saved.get("learning")) is not bool
-            or saved.get("configuration") != configuration(plan, saved["learning"])
+            or state.get("managed_preview") is not True or state["reviewer"] is not None
             or (saved["learning"] and spec is not ROSTER) or not isinstance(saved.get("trials"), dict)
             or saved.get("width") not in (0, 1, 2) or status["binding"] != state["bindings"][0]
             or run != digest([spec.name, target["outcome"]])[:24]
@@ -133,7 +197,7 @@ def consistent(db, run, state, status):
                 return False
             confirmed.add(name)
         trials[name] = item["result"]
-    if not _intact_history(db, run, status["binding"], saved, plan):
+    if not _intact_history(db, run, status["binding"], state):
         return False
     if not status["holds"] and confirmed != set(status["completed"]):
         return False
@@ -173,6 +237,7 @@ class PreviewJournal(Journal):
                 status = self._record(db, run, state)
             if width > saved["width"]:
                 saved["width"] = width
+                log(db, run, now, "dispatch", width=width)
                 self._record(db, run, state)
             return status, state["plan"], saved
 

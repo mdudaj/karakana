@@ -25,9 +25,9 @@ class WorkerInterrupted(runner.PreviewError):
     """Lost a worker process before receiving its result."""
 
 
-def _plan(spec, strategy, candidate, verifier):
-    run = uuid4().hex
-    now = int(time.time())
+def _plan(spec, strategy, candidate, verifier, *, outcome=None, admitted_at=None):
+    run = uuid4().hex if outcome is None else outcome
+    now = int(time.time()) if admitted_at is None else admitted_at
     sections = [dict(id=name, revision=digest(text), project=spec.name, active=True, allowed=True,
                      tags=[tag], chars=len(text)) for name, (tag, text) in spec.guidance.items()]
     return {

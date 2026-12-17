@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import time
 
 import pytest
 from typer.testing import CliRunner
@@ -90,14 +91,15 @@ def test_reconcile_verified_after_lease(tmp_path, monkeypatch):
     run = controller.admit(tmp_path, "sequential", False, "roster")
     inject(monkeypatch, "checkpoint", worker=True)
     assert supervisor._launch(tmp_path, run).returncode == 75
-    journal = Journal(tmp_path)
-    with sqlite3.connect(journal.path) as db:
-        db.execute("UPDATE attempts SET expires=0")
+    # Advance only the test clock beyond the original lease and inside the grant.
+    journal = controller.PreviewJournal(tmp_path, clock=lambda: time.time() + 125)
     status = journal.resume(run)
     assert status["reconcile"] and not status["ready_unattended"]
-    report = supervisor.supervise(tmp_path, run)
-    assert report["notice"] and actions(tmp_path, run).count("lookup") == 1
-    assert actions(tmp_path, run).count("intent") == 2
+    monkeypatch.setattr(controller, "PreviewJournal", lambda root: journal)
+    with supervisor.fence(tmp_path, run):
+        report = controller.drive(tmp_path, run, lambda attempt: controller.worker(tmp_path, run, attempt))
+    events = [e["action"] for e in journal.history(run)]
+    assert report["notice"] and events.count("lookup") == 1 and events.count("intent") == 2
 
 
 @pytest.mark.parametrize("change", [dict(state="revoked"), dict(state="cancelled"), dict(grants=[]),
@@ -254,3 +256,52 @@ def test_readiness_withdrawal_hides_completion(tmp_path, missing):
         supervisor.supervise(tmp_path, run)
     restored = journal.control(run, 2, dict(ready=ready + [missing], reason="available"))
     assert restored["notice"] == report["notice"] and actions(tmp_path, run).count("complete") == 1
+
+
+@pytest.mark.parametrize("damage", [
+    "repairs", "revoked", "grant", "readiness", "generation", "missing-control", "missing-start",
+    "spent", "blocker", "strategy", "expires", "managed",
+])
+def test_plan_must_match_admission_and_controls(tmp_path, damage):
+    journal = controller.PreviewJournal(tmp_path)
+    run = controller.admit(tmp_path, "sequential", False, "roster")
+    if damage in ("repairs", "expires"):
+        ticket = journal.claim(run, "local-preview")
+        if damage == "repairs":
+            journal.begin(run, ticket["attempt"])
+            journal.fail_local_preview(run, ticket["attempt"], "journey-failed")
+    else:
+        change = {"revoked": dict(state="revoked"), "grant": dict(grants=[]),
+                  "readiness": dict(ready=["inputs"]), "blocker": dict(blocked={"full": "hold"})}
+        journal.control(run, 1, dict(change.get(damage, {}), reason="stop"))
+    with sqlite3.connect(journal.path) as db:
+        state = json.loads(db.execute("SELECT state FROM runs").fetchone()[0])
+        plan = state["plan"]
+        if damage == "repairs":
+            plan["repairs_left"] = 1
+        if damage == "revoked":
+            plan["state"] = "active"
+        if damage == "grant":
+            plan["grants"] = ["preview"]
+        if damage == "readiness":
+            plan["ready"] = ["inputs", "monitor", "recovery"]
+        if damage == "generation":
+            state["generation"] = 1
+        if damage == "spent":
+            state["prior_spend"] += 1
+        if damage == "managed":
+            state["managed_preview"] = False
+        if damage == "blocker":
+            del plan["tasks"][0]["blocked"]
+        if damage == "strategy":
+            plan["strategy"] = "parallel"
+        if damage == "expires":
+            db.execute("UPDATE attempts SET expires=expires+60")
+        if damage.startswith("missing-"):
+            db.execute("DELETE FROM history WHERE action=?", (damage.removeprefix("missing-"),))
+        db.execute("UPDATE runs SET state=?", (json.dumps(state),))
+    assert Journal(tmp_path).resume(run)["holds"]["all"] == "preview-evidence-changed"
+    with pytest.raises(runner.PreviewError):
+        supervisor.supervise(tmp_path, run)
+    assert actions(tmp_path, run).count("intent") == int(damage == "repairs")
+    assert "complete" not in actions(tmp_path, run)
