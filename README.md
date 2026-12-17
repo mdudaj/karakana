@@ -36,6 +36,7 @@ karakana --help
 karakana version
 karakana harness explain --changed --base main
 karakana harness check
+karakana harness maintain
 karakana harness diagnose
 karakana delivery preview
 karakana delivery preview --serve
