@@ -9,7 +9,7 @@ from ...manifest import digest
 from ...supervisor import _lock
 from ..contract import _fields, _name, _number, _require
 from ..integration.roster import _git
-from ..journal import Storage, log
+from ..journal import Storage, load, log
 from ..preview import runner
 from . import stage
 
@@ -76,6 +76,7 @@ def _build(root, plan, key, tree):
 
 
 def _record(db, publication, now, plan, approval, event, **fields):
+    load(db, publication, now)
     log(db, publication, now, "release", operation=plan["run"], approval=approval, event=event, **fields)
     db.execute("UPDATE runs SET last_tick=? WHERE id=?", (now, publication))
 
@@ -85,6 +86,7 @@ def release(root, plan, *, apply=None, guard=lambda: True, clock=time.time):
     store = Storage(root, clock=clock)
     with store.transaction() as (db, now):
         publication, trees = _evidence(db, plan)
+        load(db, publication, now)
     builds = {key: _build(root, plan, key, tree) for key, tree in trees.items()}
     info = dict(plan=plan, builds={k: runner.fingerprint(v) for k, v in builds.items()})
     approval = digest(info)

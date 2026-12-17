@@ -22,7 +22,7 @@ Karakana turns a project request into an evidence-backed delivery decision. A pr
 
 ## Find a rule before editing
 
-Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release, runtime diagnosis and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all six rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release, runtime diagnosis and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all seven rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
 
 
 ## Verify a version change
@@ -66,3 +66,14 @@ foreground process tree and per-run lock. Workers inherit the lock. Progress in
 progress.py is committed in the existing delivery journal. A replacement checks
 the original settings and trial receipts before finishing verification. An intent
 without verified evidence stops replay.
+
+## Recover publication and integration
+
+The [integration recovery guide](docs/delivery/2026-12-17-h8-integration-recovery.md#operator-guide)
+covers the publisher, independent reviewer and ordered squash controller.
+Delivery continuation.py supervises the foreground CLI. The journal checks
+stored publication state and history in the same transaction as each change.
+The pull_request adapter verifies the exact open PR and owns reviewer tickets.
+The integration adapter admits an ordered merge and verifies the resulting
+commit independently. A new controller must reconcile a pending external
+effect before starting any successor.

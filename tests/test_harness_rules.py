@@ -23,8 +23,8 @@ def explain(*args):
 
 def test_index_and_architecture_are_navigable():
     assert {r.id for r in RULES} == {"readiness-determinism", "release-authority", "release-downloads",
-                                      "roster-upgrade", "roster-diagnostics", "capability-preview"}
-    assert len(RULES) == 6
+                                      "roster-upgrade", "roster-diagnostics", "capability-preview", "integration-recovery"}
+    assert len(RULES) == 7
     for guide in ("AGENTS.md", "README.md", "ubongo/projects/karakana/architecture.md"):
         assert "ARCHITECTURE.md" in (ROOT / guide).read_text()
     assert "readiness.evaluate" in (ROOT / "ARCHITECTURE.md").read_text()
@@ -42,6 +42,7 @@ def test_discovery_from_path():
     assert explain() == ("all", [r.id for r in RULES])
     assert explain("./" + DELIVERY + "readiness.py") == ("paths", [CLOCK.id, CAPABILITY.id])
     assert explain(DELIVERY + "preview/seal.py") == ("paths", [CAPABILITY.id])
+    assert explain(DELIVERY + "continuation.py") == ("paths", ["integration-recovery"])
     assert explain("tests/roster_runtime.py") == ("paths", [VISIBILITY.id])
     assert explain("tests/roster_contract.py")[1] == [UPGRADE.id, VISIBILITY.id]
     assert explain(DELIVERY + "preview/roster_v2.py") == ("paths", [UPGRADE.id])

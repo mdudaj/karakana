@@ -13,7 +13,6 @@ from karakana.traces.schemas import redact_value
 
 from ...manifest import digest
 from ..contract import _fields, _name, _require
-from ..inputs import load_input
 from ..journal import Storage, load, log, save
 from ..readiness import evaluate
 from ..recovery import _require_nonworker
@@ -79,7 +78,7 @@ def _current(db, run, now):
     plan = state["plan"]
     request = state.get("independent")
     report = evaluate(plan)
-    _require(request and state.get("pr_confirmed") and plan["review"] == "automated" and not report["holds"]
+    _require(state.get("publication") and request and state.get("pr_confirmed") and plan["review"] == "automated" and not report["holds"]
              and state["github"]["binding"] == report["binding"]
              and report["proof"]["pr"]["status"] == "pass"
              and {"monitor", "recovery"} <= set(plan["ready"]),
@@ -95,6 +94,9 @@ class Reviews(Storage):
         with self.transaction() as (db, now):
             state, request = _current(db, run, now)
             _expire(db, run, now, request)
+            if request.get("ticket", {}).get("actor") == actor:
+                # Recover a lost claim response without extending the lease.
+                return _status(request)
             excluded = request["excluded"] + request["attempts"]
             _require(_route(request) == "delegate", "No unclaimed review. Refresh the PR report.")
             _require(actor.casefold() not in {name.casefold() for name in excluded},
@@ -137,8 +139,8 @@ class Reviews(Storage):
 
 def _call(run, actor=None, reply=None):
     try:
-        reviews = Reviews(Path.cwd())
-        result = reviews.submit(run, load_input(reply)) if reply else reviews.claim(run, actor)
+        from ..continuation import supervise
+        result = supervise(Path.cwd(), "submit" if reply else "claim", path=reply, run=run, actor=actor)
         typer.echo(json.dumps(result, sort_keys=True))
     except (ValueError, OSError, sqlite3.Error, RecursionError) as exc:
         typer.echo(f"Review held. {exc}", err=True)

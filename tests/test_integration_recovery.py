@@ -1,0 +1,275 @@
+"""Interrupt a CLI controller at committed boundaries against a disposable local provider."""
+
+import json
+import os
+from pathlib import Path
+import runpy
+import sqlite3
+import subprocess
+import sys
+import time
+
+import pytest
+from typer.testing import CliRunner
+
+from karakana.campaigns.delivery import continuation
+from karakana.campaigns.delivery.commands import app
+from karakana.campaigns.delivery.preview import runner
+from karakana.campaigns.delivery.pull_request import github
+from karakana.campaigns.delivery.recovery import Journal
+from karakana.campaigns.manifest import digest
+from tests.test_delivery_integration import host, trial  # noqa: F401
+from tests.test_delivery_pr import Remote, reply
+
+
+def command(*args, code=0):
+    result = CliRunner().invoke(app, list(args))
+    assert result.exit_code == code, result.output
+    return json.loads(result.stdout) if code != 2 else result.output
+
+
+def interrupt(monkeypatch, target):
+    # Only the test launcher injects a signal. The restarted process uses the same journal.
+    module, name = target.rsplit(".", 1)
+    hook = f"""
+import os, signal
+from pathlib import Path
+from karakana.campaigns.delivery.pull_request import github
+from karakana.campaigns.delivery.pull_request.controller import Publication
+from karakana.campaigns.delivery.pull_request.reviews import Reviews
+from karakana.campaigns.delivery.integration import remote
+owner = {module}
+original = owner.{name}
+def stop(*args, **kwargs):
+    value = original(*args, **kwargs)
+    try:
+        Path("lost-{target}").touch(exist_ok=False)
+    except FileExistsError:
+        return value
+    os.kill(os.getpid(), signal.SIGKILL)
+owner.{name} = stop
+"""
+    monkeypatch.setattr(continuation, "_BOOT", continuation._BOOT.replace("\nchild()", hook + "\nchild()"))
+
+
+@pytest.fixture
+def workspace(tmp_path, trial, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def git(*args):
+        return subprocess.check_output(["git", *args]).decode().strip()
+
+    git("init", "-q")
+    for name, data in runner.assets().items():
+        path = tmp_path / "karakana/campaigns/delivery/preview" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    git("add", "karakana")
+    commit = ("-c", "user.name=fixture", "-c", "user.email=fixture@example.org", "commit", "-qm")
+    git(*commit, "base")
+    base = git("rev-parse", "HEAD")
+    Path("proof.md").write_text("Fixture acceptance record")
+    git("add", "proof.md")
+    git(*commit, "candidate")
+    head = git("rev-parse", "HEAD")
+    tree = git("rev-parse", "HEAD^{tree}")
+    prepare = runpy.run_path(str(Path(__file__).parents[1] / "docs/examples/pr-roster.py"))["prepare"]
+    destination = dict(repo="example/karakana", branch="feat/roster", base="main", title="Roster",
+                       evidence="proof.md", reviewer="technical", workers=["worker"])
+    spec = prepare(destination, head, base, trial, int(time.time()))
+    plan = dict(mode="integrate", group="demo", repo=destination["repo"], base="main", start=base,
+                branches=["feat/roster"], review="independent", checks=spec["snapshot"]["checks"],
+                grant="squash", valid_until=spec["snapshot"]["valid_until"], candidates=[dict(number=17, spec=spec)])
+    Path("spec").write_text(json.dumps(spec))
+    Path("plan").write_text(json.dumps(plan))
+    remote = Remote()
+    remote.api("repos/example/karakana/pulls", dict(head="feat/roster", base="main", body=""))
+    pr = remote.pr
+    pr.update(id="PR_17", headRefOid=head, baseRefOid=base, mergeable="MERGEABLE", mergeStateStatus="CLEAN",
+              reviewRequests=dict(totalCount=0), reviewThreads=dict(nodes=[], pageInfo=dict(hasNextPage=False)))
+    pr["commits"]["nodes"][0]["commit"].update(oid=head, tree=dict(oid=tree))
+    Path("provider").write_text(json.dumps(pr))
+    stub = tmp_path / "gh"
+    stub.write_text(f"#!{sys.executable} -I\n" + Path(__file__).with_name("integration_provider.py").read_text())
+    stub.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
+    return (("pr", "spec", "--publish", digest(spec), "--json"),
+            ("integrate", "plan", "--apply", digest(plan), "--json"))
+
+
+@pytest.mark.parametrize("boundary", [
+    "Publication.claim", "github.create", "Publication.finish", "Reviews.claim", "Reviews.submit",
+    "remote.squash", "remote.receipt",
+])
+def test_controller_loss(workspace, monkeypatch, boundary):
+    publish, integrate = workspace
+    interrupt(monkeypatch, boundary)
+    report = command(*publish)
+    run = report["run"]
+    assert report["independent"]["action"] == "delegate"
+    claim = command("review", "claim", run, "reader")
+    assert command("review", "claim", run, "reader") == claim
+    Path("reply").write_text(json.dumps(reply(claim)))
+    assert command("review", "submit", run, "reply")["action"] == "passed"
+    assert command(*publish)["independent"]["action"] == "passed"
+    done = command(*integrate)
+    assert Path("lost-" + boundary).exists()
+    assert done["status"] == "complete" and done["journey"]["audit"] == 1 and command(*integrate) == done
+    assert Path("writes").read_text().splitlines() == ["create", "squash"]
+    events = Journal(Path.cwd()).history(run)
+    for action in ("review-request", "review-claim", "review-result", "complete", "intent"):
+        assert sum(e["action"] == action for e in events) == 1
+    assert [e["detail"]["event"] for e in events if e["action"] == "integration"] == [
+        "intent", "verified", "complete"]
+
+
+def test_uncertain_create_blocks_new_outcome(workspace, monkeypatch):
+    publish, _ = workspace
+    interrupt(monkeypatch, "Publication.begin")
+    assert "Unconfirmed" in command(*publish, code=2)
+    assert "Unconfirmed" in command(*publish, code=2)
+    spec = json.loads(Path("spec").read_text())
+    spec["snapshot"]["target"]["outcome"] = "different"
+    from karakana.campaigns.delivery.readiness import evaluate
+    seal = evaluate(spec["snapshot"])["binding"]
+    for event in spec["snapshot"]["events"]:
+        event["binding"] = seal
+    Path("spec").write_text(json.dumps(spec))
+    assert "earlier publication" in command("pr", "spec", "--publish", digest(spec), code=2)
+    assert not Path("writes").exists()
+
+
+def test_watch_exposes_delegation(workspace):
+    publish, integrate = workspace
+    path = Path("provider")
+    pr = json.loads(path.read_text())
+    pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"] = []
+    path.write_text(json.dumps(pr))
+    report = command(*publish, "--watch", "60", code=3)
+    pending = command(*integrate, "--watch", "60", code=3)
+    assert pending["status"] == "delegate" and pending["run"] == report["run"]
+    assert pending["independent"] == report["independent"]
+    assert Path("writes").read_text().splitlines() == ["create"]
+
+
+def test_changed_input_before_replacement(workspace, monkeypatch):
+    publish, _ = workspace
+    interrupt(monkeypatch, "Publication.claim")
+    monkeypatch.setattr(continuation, "_BOOT", continuation._BOOT.replace(
+        "    os.kill(", '    Path("spec").write_text("{}")\n    os.kill('))
+    assert "input changed" in command(*publish, code=2)
+    assert not Path("writes").exists()
+
+
+def test_active_writer_fence(workspace):
+    from karakana.campaigns.supervisor import _lock
+    publish, _ = workspace
+    spec = json.loads(Path("spec").read_text())
+    dest = spec["destination"]
+    scope = digest([dest["repo"].casefold(), dest["branch"]])
+    folder = Path(".karakana/delivery")
+    folder.mkdir(mode=0o700, parents=True)
+    with _lock(folder / ("publisher-" + scope + ".lock")):
+        assert "Another publisher" in command(*publish, code=2)
+    assert not Path("writes").exists()
+
+
+@pytest.mark.parametrize("change", [dict(state="revoked"), dict(state="cancelled"), dict(grants=[]),
+                                    dict(ready=["inputs", "monitor"])])
+def test_prior_completion_requires_authority(host, change):
+    host.plan["branches"].pop()
+    host.publish()
+    assert host.apply()["notice"]
+    Journal(host.root, clock=host.journal.clock).control(host.run, 1, dict(change, reason="withdraw"))
+    with pytest.raises(ValueError, match="Grant changed"):
+        host.apply()
+    assert host.writes == [17]
+
+
+def test_prior_withdrawal_stops_successor(host):
+    host.publish()
+    previous = host.run
+    host.apply()
+    host.publish()
+    Journal(host.root, clock=host.journal.clock).control(previous, 1, dict(state="revoked", reason="stop"))
+    with pytest.raises(ValueError, match="Grant changed"):
+        host.apply()
+    assert host.writes == [17]
+
+
+@pytest.mark.parametrize("change", ["intent", "review", "attempt", "stamp", "state", "notice", "verified"])
+def test_damaged_records_cannot_authorize_replay(host, change):
+    host.plan["branches"].pop()
+    host.publish()
+    if change in ("intent", "verified"):
+        host.loss = "before" if change == "intent" else None
+        if host.loss:
+            with pytest.raises(ValueError, match="Unconfirmed"):
+                host.apply()
+        else:
+            host.apply()
+    with sqlite3.connect(host.journal.path) as db:
+        if change in ("intent", "verified"):
+            db.execute("DELETE FROM history WHERE action='integration' AND json_extract(detail,'$.event')=?", (change,))
+        if change == "review":
+            db.execute("DELETE FROM history WHERE action='review-result'")
+        if change == "attempt":
+            db.execute("DELETE FROM attempts")
+        if change == "stamp":
+            db.execute("DELETE FROM publications")
+        if change == "notice":
+            db.execute("UPDATE runs SET notice=NULL")
+        if change == "state":
+            db.execute("UPDATE runs SET state=json_set(state,'$.generation',2)")
+    writes = list(host.writes)
+    with pytest.raises(ValueError, match="journal changed"):
+        host.apply()
+    assert host.writes == writes and len(host.pulls) == 1
+
+
+def test_claim_recovery_does_not_extend_lease(host):
+    host.publish(review=False)
+    first = host.journal.claim(host.run, "reader")
+    host.now += 200
+    assert host.journal.claim(host.run, "reader") == first
+    host.now = first["ticket"]["until"]
+    with pytest.raises(ValueError, match="different independent"):
+        host.journal.claim(host.run, "reader")
+    second = host.journal.claim(host.run, "backup")
+    assert second["ticket"]["attempt"] != first["ticket"]["attempt"]
+    with pytest.raises(ValueError, match="Stale"):
+        host.journal.submit(host.run, reply(first))
+    assert not host.writes
+
+
+@pytest.mark.parametrize("code,count", [(-9, 3), (-15, 1), (-2, 1), (1, 1)])
+def test_bounded_replacement(tmp_path, monkeypatch, code, count):
+    requests = []
+
+    def stopped(*args, **kwargs):
+        requests.append(json.loads(kwargs["input"]))
+        return subprocess.CompletedProcess([], code)
+
+    monkeypatch.setattr(subprocess, "run", stopped)
+    with pytest.raises(ValueError):
+        continuation.supervise(tmp_path, "claim", run="test", actor="reader")
+    assert len(requests) == count and all(req == requests[0] for req in requests)
+
+
+def test_watch_recovers_receipt_read(host, monkeypatch):
+    from karakana.campaigns.delivery.integration import remote
+    host.plan["branches"].pop()
+    host.publish()
+    receipt = remote.receipt
+    reads = []
+
+    def intermittent(plan, intent):
+        reads.append(intent["operation"])
+        if len(reads) == 1:
+            raise github.Unavailable()
+        return receipt(plan, intent)
+
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    monkeypatch.setattr(remote, "receipt", intermittent)
+    assert host.apply(watch=60)["status"] == "complete"
+    assert len(reads) == 3 and len(set(reads)) == 1 and host.writes == [17]

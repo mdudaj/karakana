@@ -7,7 +7,7 @@ import subprocess
 
 import typer
 
-from ...manifest import digest
+from ..continuation import supervise
 from ..inputs import load_input
 from ..preview.runner import PreviewError
 from ..pull_request.github import Unavailable
@@ -19,9 +19,10 @@ def integration(plan: Path, apply: str | None = typer.Option(None, "--apply", he
                 as_json: bool = typer.Option(False, "--json")):
     """Inspect or integrate an approved sequence of Karakana roster PRs."""
     try:
-        data = load_input(plan)
-        result = integrate(Path.cwd(), data, apply=apply, watch=watch,
-                           guard=lambda: digest(load_input(plan)) == apply)
+        if apply is not None:
+            result = supervise(Path.cwd(), "integrate", path=plan, approval=apply, watch=watch)
+        else:
+            result = integrate(Path.cwd(), load_input(plan), watch=watch)
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error, RecursionError,
             PreviewError, Unavailable, subprocess.SubprocessError) as exc:
         reason = str(exc) if isinstance(exc, (ValueError, PreviewError, Unavailable)) else "Inspect plan and journal."
@@ -30,7 +31,7 @@ def integration(plan: Path, apply: str | None = typer.Option(None, "--apply", he
     if as_json:
         typer.echo(json.dumps(result, sort_keys=True))
     else:
-        typer.echo(f"{data['repo']} → {data['base']}  {result['status']}")
+        typer.echo(f"Integration  {result['status']}")
         for key, value in result.items():
             if key != "status":
                 typer.echo(f"{key}  {value}")

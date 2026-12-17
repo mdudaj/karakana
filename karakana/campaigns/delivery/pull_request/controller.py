@@ -8,8 +8,9 @@ from karakana.safety.codex import detect_secret_like_content
 from karakana.traces.schemas import redact_value
 
 from ...manifest import digest, packed
+from ...supervisor import _lock
 from ..contract import _fields, _name, _names, _require
-from ..journal import expire, load, log, operation_id
+from ..journal import check_publications, expire, load, log, operation_id, save
 from ..readiness import evaluate
 from ..recovery import Journal, _advance
 from . import github, reviews
@@ -53,6 +54,41 @@ def inspect(spec, now):
 
 
 class Publication(Journal):
+    publication = True
+
+    def _worker_state(self, db, run, now):
+        state = super()._worker_state(db, run, now)
+        plan = state["plan"]
+        _require({"monitor", "recovery"} <= set(plan["ready"]) and not evaluate(plan)["holds"],
+                 "Delivery authority changed before publication")
+        return state
+
+    def reserve(self, run, branch):
+        with self.transaction() as (db, now):
+            check_publications(db, now)
+            state = self._worker_state(db, run, now)
+            _require(state.get("branch_scope", branch) == branch, "Publication destination changed")
+            pending = db.execute("SELECT DISTINCT run FROM attempts WHERE run<>? AND name='pr' "
+                                 "AND phase IN ('started','unknown') AND worker='github-publisher'", (run,))
+            for other, in pending:
+                _require(load(db, other, now).get("branch_scope") != branch,
+                         "Reconcile the earlier publication on this branch before a new operation")
+            if "branch_scope" not in state:
+                state["branch_scope"] = branch
+                save(db, run, now, state)
+
+    def reclaim(self, run, operation):
+        """Only the exclusive publisher can retire a claim with no committed intent."""
+        with self.transaction() as (db, now):
+            expire(db, now)
+            state = self._worker_state(db, run, now)
+            row = db.execute("SELECT attempt FROM attempts WHERE run=? AND operation=? AND phase='claimed'",
+                             (run, operation)).fetchone()
+            if row:
+                db.execute("UPDATE attempts SET phase='expired' WHERE attempt=?", (row[0],))
+                log(db, run, now, "expired", attempt=row[0], operation=operation, reason="publisher-replaced")
+                self._record(db, run, state)
+
     def refresh(self, run, seal, poll, *, pr=None, checks=None, review=None, destination=None, author=None):
         """Fence older polls. No partially refreshed mixture of yesterday's and today's CI."""
         with self.transaction() as (db, now):
@@ -92,15 +128,18 @@ class Publication(Journal):
             return result
 
 
-def _poll(journal, run, info, publish, provider):
+def _poll(journal, run, info, publish, provider, recover, guard):
     dest, target, seal = info["destination"], info["target"], info["binding"]
     poll = uuid4().hex
-    report = journal.refresh(run, seal, poll)
     operation = operation_id(run, seal, "pr")
+    if recover:
+        journal.reclaim(run, operation)
+    report = journal.refresh(run, seal, poll)
     pr = provider.lookup(dest, target, operation)
     if not pr and not report["outstanding"] and report["queue"] == ["pr"] and publish:
         ticket = journal.claim(run, "github-publisher", lease=60)
         _require(ticket["operation"] == operation, "Publication scope changed")
+        _require(guard(), "Publication input changed before dispatch")
         journal.begin(run, ticket["attempt"])
         try:
             provider.create(dest, target, operation)
@@ -123,7 +162,11 @@ def _poll(journal, run, info, publish, provider):
         journal.finish(run, ticket["attempt"], f"github/pr/{pr['number']}")
     elif report["outstanding"]:
         attempt, = report["outstanding"]
-        if attempt["phase"] == "unknown" and attempt["operation"] == operation and pr:
+        if recover and attempt["phase"] == "started" and attempt["operation"] == operation and pr:
+            journal.finish(run, attempt["attempt"], f"github/pr/{pr['number']}")
+        elif recover and attempt["phase"] == "started" and not pr:
+            raise github.Unavailable("Unconfirmed publication. Continue read-only monitoring with the same input.")
+        elif attempt["phase"] == "unknown" and attempt["operation"] == operation and pr:
             journal.reconcile(run, attempt["attempt"], "confirmed", f"github/pr/{pr['number']}")
         elif attempt["phase"] in ("started", "claimed"):
             return dict(status="waiting", reason="Publication lease active", run=run)
@@ -147,7 +190,8 @@ def _poll(journal, run, info, publish, provider):
                 independent=report.get("independent"))
 
 
-def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github, clock=time.time):
+def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github, clock=time.time,
+            recover=False, guard=lambda: True):
     info = inspect(spec, int(clock()))
     if not monitor and publish is None:
         _require(not watch, "Choose --monitor or --publish before watching")
@@ -157,15 +201,24 @@ def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github
              "Use --monitor alone or --publish with the inspected binding")
     journal = Publication(root, clock=clock)
     run = journal.start(spec["snapshot"])["run"]
+    dest = info["destination"]
+    branch = digest([dest["repo"].casefold(), dest["branch"]])
     deadline = time.monotonic() + watch
     while True:
         try:
-            result = _poll(journal, run, info, publish, provider)
+            with _lock(journal.path.with_name("publisher-" + branch + ".lock")) as lock:
+                _require(lock is not None, "Another publisher is active")
+                _require(guard(), "Publication input changed")
+                journal.reserve(run, branch)
+                result = _poll(journal, run, info, publish, provider, recover, guard)
         except github.Unavailable:
             if time.monotonic() >= deadline:
                 raise
             result = dict(status="waiting", reason="GitHub unavailable", run=run)
         remaining = deadline - time.monotonic()
+        independent = result.get("independent") or {}
+        if independent.get("action") in ("delegate", "repair", "escalate"):
+            return info | result
         if result["status"] != "waiting" or remaining <= 0:
             return info | result
         time.sleep(min(15, remaining))

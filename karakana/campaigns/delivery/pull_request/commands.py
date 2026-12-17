@@ -6,6 +6,7 @@ import sqlite3
 
 import typer
 
+from ..continuation import supervise
 from ..inputs import load_input
 from .controller import deliver
 from .github import Unavailable
@@ -17,7 +18,14 @@ def pr(spec: Path, publish: str | None = typer.Option(None, "--publish", help="O
        as_json: bool = typer.Option(False, "--json")):
     """Inspect a verified snapshot locally. Publication stops at the open PR."""
     try:
-        result = deliver(Path.cwd(), load_input(spec), publish=publish, monitor=monitor, watch=watch)
+        if publish is not None:
+            if monitor:
+                raise ValueError("Use --monitor alone or --publish with the inspected binding")
+            result = supervise(Path.cwd(), "publish", path=spec, approval=publish, watch=watch)
+        elif monitor and watch:
+            result = supervise(Path.cwd(), "monitor", path=spec, watch=watch)
+        else:
+            result = deliver(Path.cwd(), load_input(spec), monitor=monitor, watch=watch, recover=True)
     except (ValueError, OSError, sqlite3.Error, Unavailable, RecursionError, KeyError, TypeError) as exc:
         reason = str(exc) if isinstance(exc, (ValueError, Unavailable)) else "Check input, journal and GitHub access."
         typer.echo(f"PR held. {reason}", err=True)
