@@ -108,10 +108,11 @@ def _view(ports, role):
     return json.loads(body)
 
 
-def exercise(root, files, context):
+def exercise(root, files, context, *, check=lambda: None):
     stage(root, files)
     require("policy" in context and "import" in context, "Required guidance is unavailable")
     paths = json.loads(context["import"])
+    check()
     with server(root, interrupt=True) as ports:
         valid = request(ports["coordinator"], paths["valid"])[1]
         invalid = request(ports["coordinator"], paths["invalid"])[1]
@@ -132,6 +133,7 @@ def exercise(root, files, context):
         else:
             raise PreviewError("The deliberate response loss did not occur")
     corrected, _ = inspect_database(root, PEOPLE)
+    check()
     with server(root) as ports:
         restored, _ = inspect_database(root, PEOPLE)
         reviewer = _view(ports, "reviewer")

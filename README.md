@@ -36,6 +36,7 @@ karakana delivery preview
 karakana delivery preview --serve
 karakana delivery pr --help
 karakana delivery integrate --help
+karakana delivery release --help
 karakana delivery review --help
 karakana delivery proposal --help
 karakana delivery proposal active --project roster
@@ -96,6 +97,7 @@ See:
 - [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
 - [Run a disposable roster Preview](docs/delivery/2026-12-17-m3-preview.md)
 - [Integrate approved PRs in order](docs/delivery/2026-12-17-m5-integration.md#operator-guide)
+- [Qualify a disposable release and rehearse recovery](docs/delivery/2026-12-17-m6-release.md#operator-guide)
 - [Delegate independent review and handle blockers](docs/delivery/2026-12-17-independent-review.md#host-procedure)
 - [Publish and monitor a verified pull request](docs/delivery/2026-12-17-m4-pull-request.md#operator-guide)
 - `docs/skill-vs-tool-policy.md`

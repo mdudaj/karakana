@@ -13,13 +13,15 @@ from .pull_request.commands import pr
 from .pull_request.reviews import app as review_app
 from .readiness import evaluate, replay
 from .recovery_commands import app as recovery_app
+from .release.commands import release_command
 
-app = typer.Typer(help="Check readiness, recover work, verify a Preview or publish a pull request.", no_args_is_help=True)
+app = typer.Typer(help="Check readiness, recover work, preview, publish, integrate or qualify a local release.", no_args_is_help=True)
 app.add_typer(recovery_app, name="recovery")
 app.add_typer(proposal_app, name="proposal")
 app.command("preview")(preview)
 app.command("pr")(pr)
 app.command("integrate")(integration)
+app.command("release")(release_command)
 app.add_typer(review_app, name="review")
 
 
