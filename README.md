@@ -34,6 +34,8 @@ karakana --help
 karakana version
 karakana delivery preview
 karakana delivery preview --serve
+karakana delivery pr --help
+karakana delivery proposal --help
 karakana memory list-projects
 karakana memory validate --project karakana
 karakana memory show --project karakana
@@ -90,6 +92,7 @@ See:
 - [Read-only delivery readiness and Adaptive scheduling](docs/delivery-readiness.md)
 - [Local recovery and review reuse](docs/delivery/2026-12-17-m2-recovery.md)
 - [Run a disposable roster Preview](docs/delivery/2026-12-17-m3-preview.md)
+- [Publish and monitor a verified pull request](docs/delivery/2026-12-17-m4-pull-request.md#operator-guide)
 - `docs/skill-vs-tool-policy.md`
 
 ## Repository Layout
