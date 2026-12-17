@@ -120,6 +120,6 @@ def test_fabricated_draft_does_not_close_missing_journey(tmp_path, monkeypatch):
     fake = tmp_path / ".karakana/delivery"
     fake.mkdir(mode=0o700, parents=True)
     (fake / "draft-test.json").write_text('{"ready_to_finish":true}')
-    monkeypatch.setattr(runner, "exercise", lambda *args: {"corrected": 11})
+    monkeypatch.setattr(runner, "exercise", lambda *args, **kwargs: {"corrected": 11})
     with pytest.raises(runner.PreviewError, match="incomplete"):
         controller.run_preview(tmp_path)

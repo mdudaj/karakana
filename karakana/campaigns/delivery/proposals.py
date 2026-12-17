@@ -15,7 +15,7 @@ from ..manifest import digest
 from .contract import _fields, _name, _number, _require
 from .inputs import load_input
 from .journal import load, log, operation_id
-from .preview import runner
+from .preview.catalog import current
 from .preview.controller import GUIDANCE, JOURNEYS
 from .readiness import evaluate
 from .recovery import Journal
@@ -27,10 +27,12 @@ app = typer.Typer(help="Review and version guidance in the private roster journa
 
 def _evidence(journal, db, now, run):
     _name(run, re.compile("[a-f0-9]{24}"))
-    plan = load(db, run, now)["plan"]
+    state = load(db, run, now)
+    _require(state.get("managed_preview"), "Repeat roster Preview with the current observer")
+    plan = state["plan"]
     target = plan["target"]
     _require(target["project"] == "roster" and target["mode"] == "preview"
-             and target["head"] == runner.fingerprint(runner.assets())
+             and current(target, journal.path.parents[2])
              and target["policy"] == "roster-v1" and plan["state"] == "active"
              and plan["journeys"] == JOURNEYS, "Expected a current roster Preview candidate")
     completion = db.execute("SELECT tick FROM history WHERE run=? AND action='complete'", (run,)).fetchone()

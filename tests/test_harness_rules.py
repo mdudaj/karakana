@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from karakana.cli import app
-from karakana.harness.rules import AUTHORITY, CLOCK, DELIVERY, DOWNLOAD, RULES, UPGRADE, VISIBILITY
+from karakana.harness.rules import AUTHORITY, CAPABILITY, CLOCK, DELIVERY, DOWNLOAD, RULES, UPGRADE, VISIBILITY
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,8 +23,8 @@ def explain(*args):
 
 def test_index_and_architecture_are_navigable():
     assert {r.id for r in RULES} == {"readiness-determinism", "release-authority", "release-downloads",
-                                      "roster-upgrade", "roster-diagnostics"}
-    assert len(RULES) == 5
+                                      "roster-upgrade", "roster-diagnostics", "capability-preview"}
+    assert len(RULES) == 6
     for guide in ("AGENTS.md", "README.md", "ubongo/projects/karakana/architecture.md"):
         assert "ARCHITECTURE.md" in (ROOT / guide).read_text()
     assert "readiness.evaluate" in (ROOT / "ARCHITECTURE.md").read_text()
@@ -40,11 +40,12 @@ def test_index_and_architecture_are_navigable():
 
 def test_discovery_from_path():
     assert explain() == ("all", [r.id for r in RULES])
-    assert explain("./" + DELIVERY + "readiness.py") == ("paths", [CLOCK.id])
+    assert explain("./" + DELIVERY + "readiness.py") == ("paths", [CLOCK.id, CAPABILITY.id])
+    assert explain(DELIVERY + "preview/seal.py") == ("paths", [CAPABILITY.id])
     assert explain("tests/roster_runtime.py") == ("paths", [VISIBILITY.id])
     assert explain("tests/roster_contract.py")[1] == [UPGRADE.id, VISIBILITY.id]
     assert explain(DELIVERY + "preview/roster_v2.py") == ("paths", [UPGRADE.id])
-    assert explain(DELIVERY + "preview/runner.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id, UPGRADE.id, VISIBILITY.id])
+    assert explain(DELIVERY + "preview/runner.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id, UPGRADE.id, VISIBILITY.id, CAPABILITY.id])
     assert explain(DELIVERY + "release/stage.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id])
     for path in ("karakana/campaigns/manifest.py", DELIVERY + "contract.py", "unknown.py"):
         assert explain(path) == ("full-fallback", [r.id for r in RULES])
@@ -75,16 +76,16 @@ def test_git_changes_include_both_names_and_untracked_files(tmp_path, monkeypatc
     git("switch", "-c", "task")
     assert explain("--changed")[0] == "all"
     old.write_text("updated")
-    assert explain("--changed")[1] == [CLOCK.id]
+    assert explain("--changed")[1] == [CLOCK.id, CAPABILITY.id]
     git("add", ".")
     old.write_text("original")
-    assert explain("--changed")[1] == [CLOCK.id]
+    assert explain("--changed")[1] == [CLOCK.id, CAPABILITY.id]
     git("add", ".")
     old.rename(new)
-    assert explain("--changed")[1] == [CLOCK.id, AUTHORITY.id]
+    assert explain("--changed")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
     git("add", ".")
     git("commit", "-m", "move")
-    assert explain("--changed", "--base", "main")[1] == [CLOCK.id, AUTHORITY.id]
+    assert explain("--changed", "--base", "main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
     Path("unknown\nname").touch()
     assert explain("--changed")[0] == "full-fallback"
     assert explain("--changed", "--base", "missing")[0] == "git-unavailable"
@@ -107,7 +108,7 @@ def test_ambiguous_or_empty_base_never_narrows_rules(tmp_path, monkeypatch):
     Path(DELIVERY + "readiness.py").touch()
     assert explain("--changed")[0] == "git-unavailable"
     assert explain("--changed", "--base", "main")[0] == "git-unavailable"
-    assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id]
+    assert explain("--changed", "--base", "refs/heads/main")[1] == [CLOCK.id, AUTHORITY.id, CAPABILITY.id]
 
 
 @pytest.mark.parametrize("command", ["explain", "check"])

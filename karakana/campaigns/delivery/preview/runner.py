@@ -12,6 +12,9 @@ import sys
 from tempfile import TemporaryDirectory
 
 
+_MODULE_CODE = sys._getframe().f_code
+
+
 class PreviewError(RuntimeError):
     pass
 

@@ -96,9 +96,19 @@ def _project(db, run, state, *, exclude=None):
     return report
 
 
-def _advance(db, run, state):
+def _advance(db, run, state, *, root=None):
     now = state["plan"]["now"]
     report = _project(db, run, state)
+    if state.get("managed_preview"):
+        from .preview.catalog import current
+        if root is None or not current(report["target"], root):
+            report["holds"]["all"] = "preview-inputs-changed"
+            report.update(next="hold", queue=[], selected=[], ready_to_start=False,
+                          ready_unattended=False, ready_to_finish=False, wake_on=["repeat-preview"])
+        # Only the built-in local executor supplies attendance for these tasks.
+        report["checkpoints"] = [v for v in report["checkpoints"] if v != "attended"]
+        report["ready_unattended"] = bool(not report["holds"] and not report["checkpoints"]
+                                           and report["next"] in ("work", "verify"))
     notice = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()[0]
     if report["ready_to_finish"] and not notice:
         notice = operation_id(run, report["binding"], "complete")
@@ -141,6 +151,17 @@ def _attempt(db, run, attempt):
 
 
 class Journal(Storage):
+    managed_preview = False
+
+    def _record(self, db, run, state):
+        return _advance(db, run, state, root=self.path.parents[2])
+
+    def _worker_state(self, db, run, now):
+        state = load(db, run, now)
+        _require(state.get("managed_preview", False) == self.managed_preview,
+                 "Only the built-in Preview controller may supply these receipts")
+        return state
+
     def start(self, snapshot, *, reviewer=None):
         plan = deepcopy(snapshot)
         seal = evaluate(plan)["binding"]
@@ -149,6 +170,8 @@ class Journal(Storage):
             _require(plan["review"] == "automated", "Human review cannot be delegated")
         _require(not any(task.get("active") for task in plan["tasks"]), "Cannot import live claims")
         target = plan["target"]
+        _require((target["environment"] == "capability-preview") == self.managed_preview,
+                 "Use delivery preview for a managed capability")
         run = digest([target["project"], target["outcome"]])[:24]
         plan["context"]["sections"] = [s for s in plan["context"]["sections"]
                                         if s["allowed"] and s["project"] == target["project"]]
@@ -165,18 +188,18 @@ class Journal(Storage):
                 state = load(db, run, now)
             else:
                 plan["now"] = now
-                state = {"plan": plan, "reviewer": reviewer, "generation": 1,
+                state = {"plan": plan, "reviewer": reviewer, "generation": 1, "managed_preview": self.managed_preview,
                          "prior_spend": _spent(db), "bindings": [seal], "exhausted": []}
                 db.execute("INSERT INTO runs(id,seed,state,last_tick) VALUES(?,?,?,?)",
                            (run, seed, packed(state), now))
                 log(db, run, now, "start", target=target, seed=seed, owner=plan["owner"],
                     binding=evaluate(plan)["binding"], reviewer=reviewer)
-            return _advance(db, run, state)
+            return self._record(db, run, state)
 
     def resume(self, run):
         with self.transaction() as (db, now):
             expire(db, now)
-            return _advance(db, run, load(db, run, now))
+            return self._record(db, run, load(db, run, now))
 
     def wait(self, run, seconds=30):
         """Sleep outside the write transaction. Re-evaluate on expiry or external input."""
@@ -204,14 +227,14 @@ class Journal(Storage):
                 _name(observation[key])
         with self.transaction() as (db, now):
             expire(db, now)
-            state = load(db, run, now)
+            state = self._worker_state(db, run, now)
             plan = state["plan"]
             fingerprint = digest(observation)
             previous = db.execute("SELECT fingerprint FROM observations WHERE run=? AND id=?",
                                   (run, observation["id"])).fetchone()
             if previous:
                 _require(previous["fingerprint"] == fingerprint, "Conflicting observation ID")
-                return _advance(db, run, state)
+                return self._record(db, run, state)
             key = observation["key"]
             _require(isinstance(key, str) and not key.startswith("task.") and key not in _EFFECTS.values(),
                      "Use an owned attempt for task and remote receipts")
@@ -235,14 +258,14 @@ class Journal(Storage):
             db.execute("INSERT INTO observations VALUES(?,?,?)", (run, observation["id"], fingerprint))
             log(db, run, now, "observe", seq=event["seq"], fingerprint=fingerprint,
                 **{k: v for k, v in observation.items() if k != "value"})
-            return _advance(db, run, state)
+            return self._record(db, run, state)
 
     def claim(self, run, worker, *, lease=60):
         _name(worker)
         _require(type(lease) is int and 1 <= lease <= 3600, "Lease must be 1 to 3600 seconds")
         with self.transaction() as (db, now):
             expire(db, now)
-            state = load(db, run, now)
+            state = self._worker_state(db, run, now)
             plan = state["plan"]
             _require_nonreviewer(state, worker)
             report = _project(db, run, state)
@@ -256,13 +279,13 @@ class Journal(Storage):
                        (attempt, run, operation, key, worker, expires, packed(sorted(locks)), cost))
             ticket = dict(operation=operation, attempt=attempt, key=key, worker=worker, expires=expires)
             log(db, run, now, "claim", **ticket)
-            _advance(db, run, state)
+            self._record(db, run, state)
             return ticket
 
     def begin(self, run, attempt):
         with self.transaction() as (db, now):
             expire(db, now)
-            state = load(db, run, now)
+            state = self._worker_state(db, run, now)
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             _require(row["phase"] == "claimed", "Stale or already started attempt")
@@ -275,7 +298,7 @@ class Journal(Storage):
             db.execute("UPDATE attempts SET phase='started' WHERE attempt=?", (attempt,))
             log(db, run, now, "intent", attempt=attempt, operation=row["operation"],
                 binding=report["binding"], worker=row["worker"])
-            return _advance(db, run, state)
+            return self._record(db, run, state)
 
 
     def fail_local_preview(self, run, attempt, reason):
@@ -283,16 +306,17 @@ class Journal(Storage):
         _name(reason)
         with self.transaction() as (db, now):
             expire(db, now)
-            state = load(db, run, now)
+            state = self._worker_state(db, run, now)
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             task = _task(plan, row["name"])
-            _require(row["phase"] == "started" and plan["target"]["mode"] == "preview"
+            stopped = row["phase"] == "started" or (self.managed_preview and row["phase"] == "unknown")
+            _require(stopped and plan["target"]["mode"] == "preview"
                      and task and task["location"] == "local", "Expected a current local preview attempt")
             _append(plan, row["name"], reason, status="fail", value=False)
             db.execute("UPDATE attempts SET phase='failed',receipt=? WHERE attempt=?", (reason, attempt))
             log(db, run, now, "failed", attempt=attempt, operation=row["operation"], reason=reason)
-            return _advance(db, run, state)
+            return self._record(db, run, state)
 
     def finish(self, run, attempt, source):
         return self._settle(run, attempt, "confirmed", source, lookup=False)
@@ -306,11 +330,11 @@ class Journal(Storage):
         _require(redact_value(source) == source, "Use a sanitized receipt reference")
         with self.transaction() as (db, now):
             expire(db, now)
-            state = load(db, run, now)
+            state = self._worker_state(db, run, now)
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             if row["phase"] == resolution and row["receipt"] == source:
-                return _advance(db, run, state)
+                return self._record(db, run, state)
             if lookup:
                 _require(row["phase"] == "unknown", "Only an uncertain attempt needs a lookup")
             else:
@@ -328,7 +352,7 @@ class Journal(Storage):
                        (resolution, source, attempt))
             log(db, run, now, "lookup" if lookup else "finish", attempt=attempt,
                 operation=row["operation"], resolution=resolution, source=source)
-            return _advance(db, run, state)
+            return self._record(db, run, state)
 
     def control(self, run, generation, change):
         """Only the local controller may update gates. No expansion of granted actions."""
@@ -359,6 +383,7 @@ class Journal(Storage):
                     plan[key] = change[key]
             revisions = {k: change[k] for k in ("head", "base", "policy") if k in change}
             if revisions:
+                _require(not state.get("managed_preview"), "Repeat Preview to change its inputs")
                 _require(not db.execute("SELECT 1 FROM attempts WHERE run=? AND phase IN ('started','unknown')",
                                         (run,)).fetchone(), "Reconcile outstanding effects before rebinding")
                 _require(not any(e["key"] in _EFFECTS.values() for e in plan["events"]),
@@ -387,4 +412,4 @@ class Journal(Storage):
                     reason=change["reason"])
             state["generation"] += 1
             log(db, run, now, "control", generation=state["generation"], change=change)
-            return _advance(db, run, state)
+            return self._record(db, run, state)

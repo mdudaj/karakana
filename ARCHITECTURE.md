@@ -22,7 +22,7 @@ Karakana turns a project request into an evidence-backed delivery decision. A pr
 
 ## Find a rule before editing
 
-Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release, runtime diagnosis and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all five rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release, runtime diagnosis and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all six rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
 
 
 ## Verify a version change
@@ -50,3 +50,12 @@ Run `karakana harness maintain` before review. The [maintenance guide](docs/deli
 explains how to repair a stale reference or lost check. The read-only scan compares
 the rule index with the [reviewed expectations](karakana/harness/maintenance/expectations.py).
 The full test suite runs the same scan on every pull request.
+
+## Verify a local capability
+
+The [capability Preview guide](docs/delivery/2026-12-17-h6-capability-preview.md#operator-guide)
+covers roster and offline handoff. The registry in campaigns/delivery/preview/catalog.py
+defines the product, observer, expected journeys and recovery limits. The controller
+runs paired trials and the journal binds their results to the tested inputs. Both
+the command and the engineering checks use packaged files. Changes to an observer
+or its expected results require independent review.

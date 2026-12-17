@@ -24,12 +24,13 @@ def invoke(code=1):
 
 def test_repository_maintenance(monkeypatch):
     monkeypatch.chdir(ROOT)
-    assert invoke(0) == dict(status="clean", rules=5, minimum_cases=103, findings=[], proposal=None)
+    assert invoke(0) == dict(status="clean", rules=6, minimum_cases=123, findings=[], proposal=None)
 
 
 @pytest.fixture
 def project(checkout):
-    for name in (*ENTRIES, MAP, *GUIDES, "docs/engineering-process.md", "docs/delivery/2026-12-17-m6-release.md"):
+    for name in (*ENTRIES, MAP, *GUIDES, "docs/engineering-process.md", "docs/delivery/2026-12-17-m6-release.md",
+                 "docs/delivery/2026-12-17-m3-preview.md", "docs/delivery/2026-12-17-m2-recovery.md"):
         target = checkout / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
@@ -147,8 +148,10 @@ def test_empty_pr_gate_and_valid_help_examples(project):
 def test_selection_drift_even_with_intact_rule_paths(project, monkeypatch):
     original = rules.select
     monkeypatch.setattr(rules, "select", lambda paths: ((), "paths") if paths == [READINESS] else original(paths))
-    finding, = invoke()["findings"]
-    assert finding["kind"] == "selection" and READINESS in finding["reason"]
+    findings = invoke()["findings"]
+    assert len(findings) == 2
+    assert all(f["kind"] == "selection" and READINESS in f["reason"] for f in findings)
+    assert {f["reason"].split()[-1] for f in findings} == {"readiness-determinism.", "capability-preview."}
 
 
 def test_setup_only_cannot_replace_gate_assertion(project):
