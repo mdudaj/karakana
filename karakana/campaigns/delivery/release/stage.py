@@ -97,7 +97,11 @@ def qualify(builds, window, check):
             stage = "restore"
             _restore(work, baseline, builds["rollback"], check)
             stage = "observation"
-            health = _observe(candidate, builds["candidate"], window, check)
+            try:
+                health = _observe(candidate, builds["candidate"], window, check)
+            except Withdrawn:
+                # The drill finished before authority to observe was lost.
+                return dict(status="stopped", stage="authority", recovery="verified")
             return dict(status="qualified", recovery="verified", journey=journey, health=health)
         except _FAILURES:
             recovery = "unavailable" if stage == "baseline" else "failed"

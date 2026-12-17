@@ -285,3 +285,18 @@ def test_expiry_before_receipt_preserves_actual_recovery(host, plan, monkeypatch
     result = run(host, plan)
     assert result["stage"] == "observation" and result["recovery"] == "restored"
     assert result["authority"] == "withdrawn-or-expired"
+
+
+def test_expiry_after_verified_drill_stops_before_observation(host, plan, monkeypatch):
+    restore = stage._restore
+
+    def expire_after_restore(*args):
+        restore(*args)
+        host.now = plan["valid_until"]
+
+    monkeypatch.setattr(stage, "_restore", expire_after_restore)
+    approval = inspect(host, plan)
+    result = run(host, plan)
+    assert result["status"] == "stopped" and result["stage"] == "authority"
+    assert result["recovery"] == "verified" and "health" not in result
+    assert controller.release(host.root, plan, apply=approval, clock=host.journal.clock) == result
