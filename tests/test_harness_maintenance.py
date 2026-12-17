@@ -24,7 +24,7 @@ def invoke(code=1):
 
 def test_repository_maintenance(monkeypatch):
     monkeypatch.chdir(ROOT)
-    assert invoke(0) == dict(status="clean", rules=7, minimum_cases=223, findings=[], proposal=None)
+    assert invoke(0) == dict(status="clean", rules=7, minimum_cases=226, findings=[], proposal=None)
 
 
 @pytest.fixture

@@ -136,6 +136,7 @@ def _admit(store, plan, index, root, guard, merged):
                      and decision["request"] == digest([run, report["binding"], pr["number"], pr["author"]["login"]]),
                      "Independent review no longer matches")
         _record(db, run, now, plan["group"], "intent", **intent)
+    _require(guard(), "Integration input changed or launcher stopped after intent")
     try:
         remote.squash(intent)
     except github.Unavailable:

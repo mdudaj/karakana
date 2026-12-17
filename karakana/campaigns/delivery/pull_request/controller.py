@@ -157,12 +157,14 @@ def _poll(journal, run, info, publish, provider, recover, guard, branch):
         journal.reclaim(run, operation)
     report = journal.refresh(run, seal, poll)
     pr = provider.lookup(dest, target, operation)
+    _require(guard(), "Publication input changed or launcher stopped")
     if not pr and not report["outstanding"] and report["queue"] == ["pr"] and publish:
         journal.allow_create(run, branch)
         ticket = journal.claim(run, "github-publisher", lease=60)
         _require(ticket["operation"] == operation, "Publication scope changed")
         _require(guard(), "Publication input changed before dispatch")
         journal.begin(run, ticket["attempt"])
+        _require(guard(), "Publication input changed or launcher stopped after intent")
         try:
             provider.create(dest, target, operation)
         except github.Unavailable:

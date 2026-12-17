@@ -89,7 +89,7 @@ def _current(db, run, now):
 
 
 class Reviews(Storage):
-    def claim(self, run, actor):
+    def claim(self, run, actor, *, guard=lambda: True):
         _name(actor)
         with self.transaction() as (db, now):
             state, request = _current(db, run, now)
@@ -105,11 +105,12 @@ class Reviews(Storage):
             ticket = dict(actor=actor, attempt=uuid4().hex, until=min(now + 900, state["plan"]["valid_until"]))
             request["ticket"] = ticket
             request["attempts"].append(actor)
+            _require(guard(), "Reviewer launcher stopped")
             log(db, run, now, "review-claim", request=request["request"], **ticket)
             save(db, run, now, state)
             return _status(request)
 
-    def submit(self, run, reply):
+    def submit(self, run, reply, *, guard=lambda: True):
         _fields(reply, "request actor attempt head base verdict evidence")
         verdict = reply["verdict"]
         _require(verdict in ("pass", "repair", "decision", "authority", "unavailable"),
@@ -132,6 +133,7 @@ class Reviews(Storage):
                 request["unavailable"] = reply
             else:
                 request["result"] = reply
+            _require(guard(), "Reviewer input changed or launcher stopped")
             log(db, run, now, "review-result", **reply)
             save(db, run, now, state)
             return _status(request)

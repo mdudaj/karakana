@@ -337,3 +337,69 @@ def test_missing_confirmed_pr_holds_replacement(workspace):
     repair = command("pr", "spec", "--monitor", "--json")
     assert repair["independent"]["action"] == "delegate" and repair["run"] != original["run"]
     assert Path("writes").read_text().splitlines() == ["create"]
+
+
+@pytest.mark.parametrize("action", ["publish", "integrate"])
+def test_launcher_termination_stops_dispatch(workspace, action):
+    import fcntl
+    import signal
+
+    publish, integrate = workspace
+    if action == "integrate":
+        run = command(*publish)["run"]
+        claim = command("review", "claim", run, "reader")
+        Path("reply").write_text(json.dumps(reply(claim)))
+        command("review", "submit", run, "reply")
+    stub = Path("gh")
+    stub.write_text(stub.read_text().replace("    data = json.load(sys.stdin)", """
+    data = json.load(sys.stdin)
+    import time
+    Path("lookup").touch()
+    for _ in range(1000):
+        if Path("continue").exists():
+            break
+        time.sleep(.01)
+    else:
+        raise SystemExit(1)
+"""))
+    env = dict(os.environ, PYTHONPATH=str(Path(continuation.__file__).resolve().parents[3]))
+    args = publish if action == "publish" else integrate
+    with subprocess.Popen([sys.executable, "-P", "-m", "karakana", "delivery", *args], env=env) as launcher:
+        try:
+            deadline = time.monotonic() + 10
+            while not Path("lookup").exists():
+                assert launcher.poll() is None and time.monotonic() < deadline
+                time.sleep(.01)
+            launcher.terminate()
+            assert launcher.wait(timeout=5) == -signal.SIGTERM
+        finally:
+            Path("continue").touch()
+
+    # Wait for the orphan to release its writer lock before asserting absence.
+    folder = Path(".karakana/delivery")
+    lock = next(folder.glob("publisher-*.lock")) if action == "publish" else folder / "integration.lock"
+    with lock.open() as stream:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                assert time.monotonic() < deadline
+                time.sleep(.01)
+        if action == "publish":
+            assert not Path("writes").exists()
+        else:
+            assert Path("writes").read_text().splitlines() == ["create"]
+
+
+def test_review_guard_rollback(host):
+    host.publish(review=False)
+    with pytest.raises(ValueError, match="launcher"):
+        host.journal.claim(host.run, "reader", guard=lambda: False)
+    claim = host.journal.claim(host.run, "reader")
+    with pytest.raises(ValueError, match="launcher"):
+        host.journal.submit(host.run, reply(claim), guard=lambda: False)
+    assert host.journal.claim(host.run, "reader") == claim
+    assert host.journal.submit(host.run, reply(claim))["action"] == "passed"
+    assert not host.writes

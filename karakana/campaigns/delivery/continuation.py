@@ -1,6 +1,7 @@
 """Foreground supervision for exact, explicitly invoked delivery operations."""
 
 import json
+import os
 from pathlib import Path
 import signal
 import sqlite3
@@ -25,16 +26,18 @@ child()
 """
 
 
-def _execute(root, action, path, binding, approval, deadline, run, actor):
+def _execute(root, action, path, binding, approval, deadline, run, actor, launcher):
     def current():
-        return digest(load_input(path)) == binding
+        return (path is None or digest(load_input(path)) == binding) and os.getppid() == launcher
+
+    _require(os.getppid() == launcher, "Delivery launcher stopped")
 
     if action == "claim":
-        return Reviews(root).claim(run, actor)
+        return Reviews(root).claim(run, actor, guard=current)
     data = load_input(path)
     _require(digest(data) == binding, "Delivery input changed. Use the originally approved file.")
     if action == "submit":
-        return Reviews(root).submit(run, data)
+        return Reviews(root).submit(run, data, guard=current)
     remaining = max(0, deadline - time.monotonic())
     if action in ("publish", "monitor"):
         return deliver(root, data, publish=approval, monitor=action == "monitor", watch=remaining,
@@ -62,7 +65,7 @@ def supervise(root, action, *, path=None, approval=None, watch=0, run=None, acto
     binding = digest(load_input(path)) if path else None
     if action in ("publish", "integrate"):
         _require(approval and approval == binding, "Use the exact approved delivery digest")
-    request = json.dumps(dict(action=action, path=str(path.absolute()) if path else None,
+    request = json.dumps(dict(action=action, launcher=os.getpid(), path=str(path.absolute()) if path else None,
                               binding=binding, approval=approval, deadline=time.monotonic() + watch,
                               run=run, actor=actor)).encode()
     command = [sys.executable, "-I", "-B", "-c", _BOOT, str(Path(__file__).resolve().parents[3])]
