@@ -8,10 +8,11 @@ const { mkdirSync } = require("node:fs")
 const { join } = require("node:path")
 
 async function main() {
-  const output = process.argv[2]
+  const teams = process.argv.includes("--team-summary")
+  const output = process.argv.slice(2).find(arg => arg !== "--team-summary")
   if (output) mkdirSync(output, { recursive: true })
   const browser = await chromium.launch({ channel: "chrome", headless: true })
-  const app = spawn("python", ["-m", "karakana", "delivery", "preview", "--serve"],
+  const app = spawn("python", ["-m", "karakana", "delivery", "preview", "--serve", ...(teams ? ["--team-summary"] : [])],
                     { stdio: ["ignore", "pipe", "inherit"] })
   const timer = setTimeout(() => app.kill(), 45000)
   try {
@@ -58,11 +59,22 @@ async function main() {
         await capture("correction-mobile")
       }
     }
+    async function checkSummary(visible) {
+      const summary = page.locator("#team-counts")
+      assert.equal(await summary.count(), visible ? 1 : 0)
+      if (visible) {
+        assert.equal(await summary.locator("h2").innerText(), "People by team")
+        assert.deepEqual(await summary.locator("dt").allTextContents(), ["Design", "Operations", "Research"])
+        assert.deepEqual(await summary.locator("dd").allTextContents(), ["3", "4", "4"])
+      }
+    }
+    await checkSummary(teams)
     await capture("saved-mobile")
     for (const role of ["Reviewer", "Viewer"]) {
       await page.getByRole("link", {name: role, exact: true}).focus()
       await page.keyboard.press("Enter")
       await page.locator("#count").filter({hasText: "11"}).waitFor()
+      await checkSummary(teams && role === "Reviewer")
       assert.equal(await page.locator("input").count(), 0)
       assert.equal(await page.locator("tbody tr").count(), role === "Reviewer" ? 11 : 0)
       const denied = await page.evaluate(async () => (await fetch("/imports", {method: "POST"})).status)

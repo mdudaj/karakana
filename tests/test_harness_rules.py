@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from karakana.cli import app
-from karakana.harness.rules import AUTHORITY, CLOCK, DELIVERY, DOWNLOAD, RULES
+from karakana.harness.rules import AUTHORITY, CLOCK, DELIVERY, DOWNLOAD, RULES, UPGRADE
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,8 +22,9 @@ def explain(*args):
 
 
 def test_index_and_architecture_are_navigable():
-    assert {r.id for r in RULES} == {"readiness-determinism", "release-authority", "release-downloads"}
-    assert len(RULES) == 3
+    assert {r.id for r in RULES} == {"readiness-determinism", "release-authority", "release-downloads",
+                                      "roster-upgrade"}
+    assert len(RULES) == 4
     for guide in ("AGENTS.md", "README.md", "ubongo/projects/karakana/architecture.md"):
         assert "ARCHITECTURE.md" in (ROOT / guide).read_text()
     assert "readiness.evaluate" in (ROOT / "ARCHITECTURE.md").read_text()
@@ -40,6 +41,8 @@ def test_index_and_architecture_are_navigable():
 def test_discovery_from_path():
     assert explain() == ("all", [r.id for r in RULES])
     assert explain("./" + DELIVERY + "readiness.py") == ("paths", [CLOCK.id])
+    assert explain(DELIVERY + "preview/roster_v2.py") == ("paths", [UPGRADE.id])
+    assert explain(DELIVERY + "preview/runner.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id, UPGRADE.id])
     assert explain(DELIVERY + "release/stage.py") == ("paths", [AUTHORITY.id, DOWNLOAD.id])
     for path in ("karakana/campaigns/manifest.py", DELIVERY + "contract.py", "unknown.py"):
         assert explain(path) == ("full-fallback", [r.id for r in RULES])

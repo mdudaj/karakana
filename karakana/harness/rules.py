@@ -54,7 +54,23 @@ DOWNLOAD = Rule(
     (RELEASE_TESTS + "::test_invalid_download_never_qualifies",),
     (4,),
 )
-RULES = (CLOCK, AUTHORITY, DOWNLOAD)
+UPGRADE_TESTS = "tests/test_harness_upgrade.py"
+UPGRADE = Rule(
+    "roster-upgrade", "Roster behavior",
+    "Preserve the original records, audit and role boundaries across upgrade, recovery and retry.",
+    "A matching row count alone can hide corrupted data, leaked team details or a duplicate import.",
+    "Upgrade a populated V1 database. Only coordinator and reviewer see the V2 team totals.",
+    "Compare the failed observation to the independent fixture. Restore V1 before retrying the clean build.",
+    tuple(DELIVERY + "preview/" + name for name in (
+        "commands.py", "runner.py", "roster.py", "page.html", "roster_v2.py", "teams.py",
+    )) + (UPGRADE_TESTS, "tests/roster_contract.py", "tests/roster_preview_browser.cjs"),
+    tuple(UPGRADE_TESTS + "::test_" + name for name in (
+        "populated_upgrade_and_restart", "failed_upgrade_restore_and_retry",
+        "bad_snapshot_cannot_count_as_recovery", "independent_second_roster",
+    )),
+    (1, 4, 1, 1),
+)
+RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE)
 
 
 def select(paths):

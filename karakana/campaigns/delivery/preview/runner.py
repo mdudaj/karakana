@@ -157,10 +157,12 @@ def exercise(root, files, context, *, check=lambda: None):
 
 
 @contextmanager
-def interactive():
+def interactive(*, team_summary=False):
     with TemporaryDirectory(prefix="karakana-roster-") as directory:
         root = Path(directory)
-        stage(root)
+        from . import teams
+
+        stage(root, teams.assets() if team_summary else assets())
         with server(root) as ports:
             yield ports
 

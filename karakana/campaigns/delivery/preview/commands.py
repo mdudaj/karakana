@@ -12,14 +12,17 @@ from .controller import run_preview
 
 def preview(strategy: str = typer.Option("adaptive", "--strategy"),
             serve: bool = typer.Option(False, "--serve"),
+            team_summary: bool = typer.Option(False, "--team-summary", help="Show people by team with --serve."),
             learning: bool = typer.Option(False, "--learning"),
             as_json: bool = typer.Option(False, "--json")):
     """Verify a disposable roster app or open an interactive local session."""
     try:
+        if team_summary and not serve:
+            raise ValueError("Use --team-summary with --serve")
         if serve:
             if learning or as_json or strategy != "adaptive":
-                raise ValueError("Use --serve alone for interactive mode")
-            with runner.interactive() as ports:
+                raise ValueError("Use --serve without learning, JSON or a strategy")
+            with runner.interactive(team_summary=team_summary) as ports:
                 typer.echo("Disposable roster · sample data only · Ctrl+C to close")
                 for role, port in ports.items():
                     typer.echo(f"{role.title()}  http://127.0.0.1:{port}/")

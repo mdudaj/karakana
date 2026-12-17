@@ -22,4 +22,15 @@ Karakana turns a project request into an evidence-backed delivery decision. A pr
 
 ## Find a rule before editing
 
-Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness and roster release. Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all three. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+Run `karakana harness explain karakana/campaigns/delivery/readiness.py` for one path or `karakana harness explain --changed --base main` for the changes on your branch. The pilot covers readiness, roster release and [upgrade behavior](docs/delivery/2026-12-17-h3-behavior.md). Run `karakana harness check --changed --base main` to verify the selected rules. Use `karakana harness check` for all four rules. On failure inspect the location, follow the repair guidance and rerun the check. Use the [engineering record](docs/delivery/2026-12-17-harness-engineering.md) for acceptance, scope and rollback. Keep independent review for design, intent and changes to the checks themselves.
+
+
+## Verify a version change
+
+Keep the V1 executable and page stable. The opt-in V2 launcher and summary are in
+campaigns/delivery/preview/roster_v2.py and teams.py. The separate acceptance
+fixture in tests/roster_contract.py owns expected records, team totals and
+independent database and HTTP observations. tests/test_harness_upgrade.py
+applies one deliberate defect at a time, verifies the exact failure, starts V1
+from a closed snapshot and retries V2 using the recovered data. These are
+disposable tests. They cannot authorize a live rollout.
