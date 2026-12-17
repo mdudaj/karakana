@@ -61,3 +61,34 @@ Run `python -m pytest -q tests/test_delivery_integration.py` for the fake provid
 ### Repaired heads
 
 If a reviewer finds a blocker before intent, keep the original PR and audit trail. Publish the authorized fix to its task branch and verify the new candidate against the current target. Generate a fresh M4 spec with a new outcome ID. Inspect `delivery pr SPEC --json`. The authorized host links the new evidence URL and operation marker from that output in the existing PR description. Verify the repository, PR number, head and target first. Use `delivery pr SPEC --monitor --json` to confirm the repaired PR twice without a GitHub write. This creates an independent request for the new binding. Replace only the unmerged candidate in the plan and inspect the new digest. No approval, check or receipt from the old head authorizes the repair. Never rebind a pending merge intent.
+
+## Scope of the second PR
+
+The verified first squash d7618c2 advanced the target. The second PR starts at that exact revision. Its independent deliverable is reversible publication in the private roster learning pilot. The trusted host verifies the human decision on a separate proposal and supplies the approved binding and review reference. Require distinct reviewer and author, current asset and guidance fingerprints, fresh scoped receipts and unchanged proposal content. Store versioned changes in the same transactional local journal as proposal decisions. The active view exposes only the reviewed instruction to roster readers. No other project, product PR, repository file, shared skill, deployment grant or acceptance threshold changes. Test replay, stale approval, withdrawal, cross-project inputs, concurrent decisions and rollback. Exercise the two real PRs against their final combined tree separately from synthetic learning tests.
+
+### Private guidance publication
+
+Use `karakana delivery preview --learning`, then [create and inspect a proposal](2026-12-17-m4-pull-request.md#separate-learning-review). Publication is optional. No product step reads this store to obtain authority, review credit or acceptance evidence. The new commands apply only to the roster pilot in the current private journal. Project knowledge for other projects and shared changes still go through their own reviewed Git workflows.
+
+```bash
+karakana delivery proposal show PROPOSAL_ID
+karakana delivery proposal publish PROPOSAL_ID
+karakana delivery proposal publish PROPOSAL_ID --review REVIEW.json --apply BINDING
+karakana delivery proposal active --project roster
+karakana delivery proposal rollback PROPOSAL_ID
+karakana delivery proposal rollback PROPOSAL_ID --apply ROLLBACK_BINDING
+```
+
+The first publish command inspects the change without activating it. Provide its binding to the separate human reviewer for the guidance PR. The trusted controller checks the reviewer identity, approved proposal and PR revision, scope and decision against the original review before supplying a local JSON receipt. The local reader checks the fields, issuer role, expiry and exact binding. It cannot authenticate an arbitrary writer to the controller's private files. Do not infer a decision from a product review or a green workflow.
+
+| Receipt field | Required value |
+| --- | --- |
+| project, role, verdict | `roster`, `human`, `approved` |
+| reviewer | Independent reviewer's identifier |
+| reference | Separate review URL of the form `https://github.com/mdudaj/karakana/pull/NUMBER` |
+| binding | Exact digest from inspection, covering the proposed content, source evidence, action and parent version |
+| until | Expiry in Unix seconds |
+
+Creation, rejection, publication and rollback serialize in the original private journal. Re-read the binding after another decision. A changed base, candidate or guidance requires regeneration and review. Repeating an accepted receipt returns the historical revision and current active identity without writing. An old receipt cannot reactivate a rolled-back change. The active view revalidates the local evidence on every read and returns only the scoped instruction and version metadata. The rollback command inspects the previous version first and requires its own current binding. It restores the previous valid instruction or the original empty state. If the prior evidence is revoked or unreadable, inspection returns an empty target and a distinct binding with `fallback` set to `empty-guidance`. The previous restoration binding is invalid. It never rewinds history. Revoked or missing evidence holds affected reads. Delivery remains independent.
+
+Run `python -m pytest -q tests/test_delivery_learning.py` to exercise the private lifecycle using temporary data and synthetic decisions. No test contacts a human reviewer or writes to GitHub.
