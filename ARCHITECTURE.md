@@ -59,3 +59,10 @@ defines the product, observer, expected journeys and recovery limits. The contro
 runs paired trials and the journal binds their results to the tested inputs. Both
 the command and the engineering checks use packaged files. Changes to an observer
 or its expected results require independent review.
+
+The [Preview recovery guide](docs/delivery/2026-12-17-h7-preview-recovery.md#operator-guide)
+covers interruption and explicit restart. In that package, supervisor.py owns the
+foreground process tree and per-run lock. Workers inherit the lock. Progress in
+progress.py is committed in the existing delivery journal. A replacement checks
+the original settings and trial receipts before finishing verification. An intent
+without verified evidence stops replay.

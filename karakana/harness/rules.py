@@ -91,24 +91,31 @@ VISIBILITY = Rule(
     (1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1),
 )
 CAPABILITY_TESTS = "tests/test_capability_preview.py"
+RECOVERY_TESTS = "tests/test_preview_recovery.py"
 CAPABILITY = Rule(
     "capability-preview", "Local Preview controller",
-    "Bind each local capability to its product, verifier and independent acceptance checks.",
+    "Bind local trials to their product and verifier. Resume only from checked evidence.",
     "A successful roster run cannot prove that the offline handoff detects an extra file.",
     "Reject an unlisted file even when every listed checksum matches.",
-    "Run delivery preview for the affected capability. Check the staged bytes and the independent observer.",
+    "Inspect delivery recovery resume RUN_ID. Use delivery preview --resume RUN_ID for the same inputs.",
     tuple(DELIVERY + "preview/" + name for name in (
-        "catalog.py", "commands.py", "controller.py", "runner.py", "roster.py", "page.html", "offline.py", "seal.py",
+        "catalog.py", "commands.py", "controller.py", "progress.py", "supervisor.py", "runner.py", "roster.py", "page.html", "offline.py", "seal.py",
     )) + (DELIVERY + "readiness.py", DELIVERY + "recovery.py", DELIVERY + "proposals.py",
-          CAPABILITY_TESTS, "tests/handoff_contract.py"),
+          CAPABILITY_TESTS, RECOVERY_TESTS, DELIVERY + "journal.py", "tests/handoff_contract.py"),
     tuple(CAPABILITY_TESTS + "::test_" + name for name in (
         "frozen_transfer_contract", "reviewed_preview", "one_write_per_interrupted_trial",
         "missing_extra_file_check_blocks_completion", "stale_preview_is_held", "unknown_repair_is_held",
         "local_executor_and_receipt_ownership", "unsupported_capability_options_never_start",
         "wrong_observation_type_is_rejected", "dash_is_gnu_stdin_only_at_root", "withdrawal_before_repair_stops_trial",
         "extra_probe_cannot_hide_other_changes", "observer_must_match_executing_code",
+    )) + tuple(RECOVERY_TESTS + "::test_" + name for name in (
+        "process_replacement", "uncertain_worker_never_replays", "restart_fence_and_draft",
+        "reconcile_verified_after_lease", "resume_rechecks_authority", "resume_rejects_stale_observer",
+        "damaged_checkpoint", "intent_mismatch_stops_reclaim", "no_new_authority_or_unbounded_restarts", "launcher_loss",
+        "terminal_failure_cannot_be_lost", "readiness_withdrawal_hides_completion",
+        "plan_must_match_admission_and_controls",
     )),
-    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2),
+    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 12, 5, 1, 1, 3, 2, 12),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
 

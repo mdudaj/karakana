@@ -99,15 +99,23 @@ def _project(db, run, state, *, exclude=None):
 def _advance(db, run, state, *, root=None):
     now = state["plan"]["now"]
     report = _project(db, run, state)
-    if state.get("managed_preview"):
+    if state.get("managed_preview") or report["target"]["environment"] == "capability-preview":
         from .preview.catalog import current
+        from .preview.progress import consistent
         if root is None or not current(report["target"], root):
             report["holds"]["all"] = "preview-inputs-changed"
+        elif not consistent(db, run, state, report):
+            report["holds"]["all"] = "preview-evidence-changed"
+        if report["holds"].get("all") in ("preview-inputs-changed", "preview-evidence-changed"):
             report.update(next="hold", queue=[], selected=[], ready_to_start=False,
                           ready_unattended=False, ready_to_finish=False, wake_on=["repeat-preview"])
         # Only the built-in local executor supplies attendance for these tasks.
         report["checkpoints"] = [v for v in report["checkpoints"] if v != "attended"]
-        report["ready_unattended"] = bool(not report["holds"] and not report["checkpoints"]
+        if not report["holds"] and report["checkpoints"]:
+            report["holds"]["all"] = "preview-checkpoints"
+            report.update(next="hold", queue=[], selected=[], ready_to_start=False,
+                          ready_to_finish=False, wake_on=report["checkpoints"])
+        report["ready_unattended"] = bool(not report["holds"] and not report["reconcile"]
                                            and report["next"] in ("work", "verify"))
     notice = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()[0]
     if report["ready_to_finish"] and not notice:
@@ -157,12 +165,16 @@ class Journal(Storage):
         return _advance(db, run, state, root=self.path.parents[2])
 
     def _worker_state(self, db, run, now):
+        return self._owned_state(db, run, now)
+
+    def _owned_state(self, db, run, now):
         state = load(db, run, now)
-        _require(state.get("managed_preview", False) == self.managed_preview,
+        _require(state.get("managed_preview", False) == self.managed_preview
+                 and (state["plan"]["target"]["environment"] == "capability-preview") == self.managed_preview,
                  "Only the built-in Preview controller may supply these receipts")
         return state
 
-    def start(self, snapshot, *, reviewer=None):
+    def start(self, snapshot, *, reviewer=None, learning=False):
         plan = deepcopy(snapshot)
         seal = evaluate(plan)["binding"]
         if reviewer is not None:
@@ -179,7 +191,8 @@ class Journal(Storage):
         _require(not any(e["key"] == "review" for e in plan["events"]),
                  "Supply the review through observe with independent reviewer provenance")
         _require(redact_value(plan) == plan, "Remove secret-like fields before journaling")
-        seed = digest([plan, reviewer])
+        _require(not learning or self.managed_preview, "Learning requires managed Preview")
+        seed = digest([plan, reviewer, learning] if self.managed_preview else [plan, reviewer])
         with self.transaction(create=True) as (db, now):
             expire(db, now)
             existing = db.execute("SELECT seed FROM runs WHERE id=?", (run,)).fetchone()
@@ -187,13 +200,19 @@ class Journal(Storage):
                 _require(existing["seed"] == seed, "Already started with different inputs. Resume this outcome.")
                 state = load(db, run, now)
             else:
+                admitted_at = plan["now"]
                 plan["now"] = now
                 state = {"plan": plan, "reviewer": reviewer, "generation": 1, "managed_preview": self.managed_preview,
                          "prior_spend": _spent(db), "bindings": [seal], "exhausted": []}
+                metadata = {}
+                if self.managed_preview:
+                    state["preview"] = dict(version=1, learning=learning, trials={}, width=0,
+                                            admitted_at=admitted_at)
+                    metadata = dict(prior_spend=state["prior_spend"])
                 db.execute("INSERT INTO runs(id,seed,state,last_tick) VALUES(?,?,?,?)",
                            (run, seed, packed(state), now))
                 log(db, run, now, "start", target=target, seed=seed, owner=plan["owner"],
-                    binding=evaluate(plan)["binding"], reviewer=reviewer)
+                    binding=evaluate(plan)["binding"], reviewer=reviewer, **metadata)
             return self._record(db, run, state)
 
     def resume(self, run):
@@ -306,7 +325,7 @@ class Journal(Storage):
         _name(reason)
         with self.transaction() as (db, now):
             expire(db, now)
-            state = self._worker_state(db, run, now)
+            state = self._owned_state(db, run, now)
             plan = state["plan"]
             row = _attempt(db, run, attempt)
             task = _task(plan, row["name"])

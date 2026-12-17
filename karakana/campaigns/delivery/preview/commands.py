@@ -7,17 +7,23 @@ import subprocess
 import typer
 
 from . import runner
-from .controller import run_preview
+from .controller import admit
+from .supervisor import supervise
 
 
-def preview(strategy: str = typer.Option("adaptive", "--strategy"),
-            capability: str = typer.Option("roster", "--capability", help="Choose roster or offline-handoff."),
+def preview(strategy: str | None = typer.Option(None, "--strategy", help="Default adaptive."),
+            resume: str | None = typer.Option(None, "--resume", help="Continue one existing Preview by run ID."),
+            capability: str | None = typer.Option(None, "--capability", help="Choose roster or offline-handoff."),
             serve: bool = typer.Option(False, "--serve"),
             team_summary: bool = typer.Option(False, "--team-summary", help="Show people by team with --serve."),
             learning: bool = typer.Option(False, "--learning"),
             as_json: bool = typer.Option(False, "--json")):
     """Verify an isolated capability or serve the interactive roster."""
     try:
+        if resume is not None and (serve or learning or team_summary or strategy is not None or capability is not None):
+            raise ValueError("Use --resume RUN_ID with only the optional --json flag")
+        strategy = "adaptive" if strategy is None else strategy
+        capability = "roster" if capability is None else capability
         if serve and capability != "roster":
             raise ValueError("Interactive sessions require roster Preview")
         if team_summary and not serve:
@@ -34,7 +40,11 @@ def preview(strategy: str = typer.Option("adaptive", "--strategy"),
                 except KeyboardInterrupt:
                     return
             return
-        report = run_preview(Path.cwd(), strategy, learning, capability=capability)
+        run = resume if resume is not None else admit(Path.cwd(), strategy, learning, capability)
+        if resume is None:
+            typer.echo(f"Preview run {run}", err=True)
+        report = supervise(Path.cwd(), run)
+        strategy, capability = report["strategy"], report["capability"]
         if as_json:
             typer.echo(json.dumps(report, sort_keys=True))
             return

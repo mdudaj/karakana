@@ -52,9 +52,10 @@ class Capability:
         files = {name: read(name) for name in self.products}
         if self.observer is runner:
             files.update({"invalid.csv": runner.sample(True), "corrected.csv": runner.sample(False)})
-        from . import controller
+        from . import controller, progress, supervisor
 
-        observers = {"controller.py": controller._MODULE_CODE, "catalog.py": _MODULE_CODE,
+        observers = {"progress.py": progress._MODULE_CODE, "supervisor.py": supervisor._MODULE_CODE,
+                     "controller.py": controller._MODULE_CODE, "catalog.py": _MODULE_CODE,
                      "runner.py": runner._MODULE_CODE, Path(self.observer.__file__).name: self.observer._MODULE_CODE}
         product = digest({name: sha256(data).hexdigest() for name, data in files.items()})
         verifier = digest(dict(name=self.name, policy=self.policy, guidance=self.guidance,
