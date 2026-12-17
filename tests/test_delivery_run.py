@@ -1,0 +1,209 @@
+"""Exercise the foreground host protocol and observed mode boundaries without network access."""
+
+import json
+from pathlib import Path
+import select
+import sqlite3
+import subprocess
+import sys
+import time
+
+import pytest
+
+from karakana.campaigns.delivery import orchestration
+from karakana.campaigns.delivery.preview import runner
+from karakana.campaigns.delivery.recovery import Journal
+from tests.test_delivery import plan as snapshot, proved
+from tests.test_delivery_release import plan as exercise
+from tests.test_integration_recovery import command, host, interrupt, reply, trial, workspace
+
+
+def preview():
+    return dict(version=1, outcome="demo", mode="preview", capabilities=["roster", "offline-handoff"],
+                grants=["preview"], valid_until=int(time.time()) + 900)
+
+
+def inspect(plan):
+    Path("outcome").write_text(json.dumps(plan))
+    return command("run", "outcome", "--json")
+
+
+def apply(approval, code=0):
+    return command("run", "outcome", "--apply", approval, "--watch", "0", "--json", code=code)
+
+
+@pytest.fixture
+def candidate(workspace):
+    for path in Path(runner.__file__).parent.glob("*.py"):
+        (Path("karakana/campaigns/delivery/preview") / path.name).write_bytes(path.read_bytes())
+    spec = json.loads(Path("spec").read_text())
+    target = spec["snapshot"]["target"]
+    return dict(preview(), capabilities=["roster"], mode="integrate", grants=["preview", "publish", "merge"],
+                head=target["head"], base=target["base"], destination=spec["destination"],
+                review="independent", checks=["skill-eval", "pr-review"])
+
+
+def submit(run, actor, verdict="pass"):
+    ticket = command("review", "claim", run, actor)
+    Path("reply").write_text(json.dumps(reply(ticket, verdict)))
+    return command("review", "submit", run, "reply")
+
+
+def test_live_handoff(candidate):
+    approval = inspect(candidate)["approval"]
+    assert not Path(".karakana").exists() and not Path("writes").exists()
+    # A separate foreground CLI must surface the request before returning its final result.
+    boot = """import sys
+sys.path.insert(0, sys.argv.pop(1))
+from karakana.campaigns.delivery.commands import app
+app()
+"""
+    package = str(Path(runner.__file__).resolve().parents[4])
+    args = [sys.executable, "-I", "-c", boot, package, "run", "outcome", "--apply", approval, "--watch", "30", "--json"]
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+        try:
+            assert select.select([child.stderr], [], [], 20)[0]
+            event = json.loads(child.stderr.readline())
+            assert event["event"] == "delegate" and event["independent"]["head"] == candidate["head"]
+            assert "worker" in event["independent"]["excluded"] and child.poll() is None
+            assert submit(event["run"], "reader")["action"] == "passed"
+            out, err = child.communicate(timeout=25)
+            assert child.returncode == 0 and not err, err
+        finally:
+            if child.poll() is None:
+                child.kill()
+    result = json.loads(out)
+    assert result["merged"] == ["d" * 40] and result["journey"]["audit"] == 1
+    assert result["notice"] and result == apply(approval)
+    assert Path("writes").read_text().splitlines() == ["create", "squash"]
+
+
+def test_pr_stops_after_review(candidate):
+    candidate.update(mode="pull-request", grants=["preview", "publish"])
+    approval = inspect(candidate)["approval"]
+    first = apply(approval, 3)
+    assert first["status"] == "delegate" and "notice" not in first
+    assert "different independent" in command("review", "claim", first["run"], "worker", code=2)
+    submit(first["run"], "reader", "unavailable")
+    assert apply(approval, 3)["independent"]["attempts"] == ["reader"]
+    submit(first["run"], "second")
+    complete = apply(approval)
+    assert complete["status"] == "complete" and complete["notice"] and apply(approval) == complete
+    assert Path("writes").read_text().splitlines() == ["create"]
+    assert "Outcome changed" in apply(inspect(dict(candidate, strategy="parallel"))["approval"], 2)
+    assert inspect(candidate)["approval"] == approval
+    with sqlite3.connect(Journal(Path.cwd()).path) as db:
+        db.execute("UPDATE outcomes SET state='{}'")
+    assert "Outcome changed" in apply(approval, 2)
+
+
+def test_human_gate(candidate):
+    candidate["review"] = "human"
+    del candidate["destination"]["workers"]
+    approval = inspect(candidate)["approval"]
+    assert "human approval" in apply(approval, 2)
+    assert Path("writes").read_text().splitlines() == ["create"]
+    pr = json.loads(Path("provider").read_text())
+    pr["reviews"]["nodes"].append(dict(author=dict(login="technical", __typename="User"),
+                                       commit=dict(oid=candidate["head"]), state="APPROVED"))
+    Path("provider").write_text(json.dumps(pr))
+    assert apply(approval)["merged"] == ["d" * 40]
+
+
+@pytest.mark.parametrize("fault", ["github.create", "remote.squash"])
+def test_resume_effect(candidate, monkeypatch, fault):
+    interrupt(monkeypatch, fault)
+    approval = inspect(candidate)["approval"]
+    run = apply(approval, 3)["run"]
+    submit(run, "independent")
+    assert apply(approval)["status"] == "complete" and Path("lost-" + fault).exists()
+    assert Path("writes").read_text().splitlines() == ["create", "squash"]
+
+
+def test_blocker(candidate):
+    approval = inspect(candidate)["approval"]
+    run = apply(approval, 3)["run"]
+    submit(run, "technical", "repair")
+    assert apply(approval, 3)["status"] == "repair"
+    assert Path("writes").read_text().splitlines() == ["create"]
+
+
+@pytest.mark.parametrize("field,value", [
+    ("mode", "pull-request"), ("grants", ["preview", "publish"]), ("checks", ["skill-eval"]),
+    ("review", "human"), ("capabilities", ["offline-handoff"]), ("head", "--help"), ("command", "deploy"),
+])
+def test_invalid_scope(candidate, field, value):
+    Path("outcome").write_text(json.dumps(dict(candidate, **{field: value})))
+    assert "held" in command("run", "outcome", code=2)
+    assert not Path("writes").exists() and not Path(".karakana").exists()
+
+
+@pytest.mark.parametrize("strategy", [None, "parallel", "sequential"])
+def test_paired_preview(tmp_path, monkeypatch, strategy):
+    monkeypatch.chdir(tmp_path)
+    plan = preview()
+    if strategy:
+        plan["strategy"] = strategy
+    info = inspect(plan)
+    assert info["strategy"] == (strategy or "adaptive") and not Path(".karakana").exists()
+    assert "exact approved" in apply("bad", 2) and not Path(".karakana").exists()
+    first = apply(info["approval"])
+    assert first["notice"] and first == apply(info["approval"])
+    assert set(first["previews"]) == set(plan["capabilities"])
+    assert all(item["parallelism"] == 1 and item["ready_to_finish"] for item in first["previews"].values())
+    journal = Journal(tmp_path)
+    journal.control(first["previews"]["roster"]["run"], 1, dict(state="revoked", reason="withdrawn"))
+    assert "held" in apply(info["approval"], 2)
+
+
+def test_explore(tmp_path, monkeypatch, snapshot):
+    monkeypatch.chdir(tmp_path)
+    proved(snapshot, "explore")
+    snapshot.update(valid_until=int(time.time()) + 500, grants=["explore"])
+    for event in snapshot["events"]:
+        event["until"] = snapshot["valid_until"]
+    plan = dict(mode="explore", snapshot=snapshot)
+    assert apply(inspect(plan)["approval"])["status"] == "complete"
+    snapshot["events"].pop()
+    assert apply(inspect(plan)["approval"], 3)["status"] == "hold"
+    assert not Path(".karakana").exists()
+
+
+def test_qualification(host, exercise):
+    approval = orchestration.inspect(host.root, exercise)["approval"]
+    result = orchestration.advance(host.root, exercise, approval, lambda: True)
+    assert result["status"] == "qualified" and result["notice"]
+    assert result == orchestration.advance(host.root, exercise, approval, lambda: True)
+
+
+def test_ci_and_preview_withdrawal(candidate):
+    path = Path("provider")
+    pr = json.loads(path.read_text())
+    commit = pr["commits"]["nodes"][0]["commit"]
+    checks = commit.pop("statusCheckRollup")
+    commit["statusCheckRollup"] = None
+    path.write_text(json.dumps(pr))
+    approval = inspect(candidate)["approval"]
+    first = apply(approval, 3)
+    assert first["status"] == "delegate" and set(first["checks"].values()) == {"missing"}
+    submit(first["run"], "reader")
+    assert apply(approval, 3)["status"] == "waiting"
+    pr = json.loads(path.read_text())
+    pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = checks
+    path.write_text(json.dumps(pr))
+    journal = Journal(Path.cwd())
+    with journal.transaction() as (db, now):
+        run, = db.execute("SELECT id FROM runs WHERE id<>?", (first["run"],)).fetchone()
+    journal.control(run, 1, dict(state="revoked", reason="withdrawn"))
+    assert "Preview" in apply(approval, 2)
+    assert Path("writes").read_text().splitlines() == ["create"]
+
+
+def test_expired_or_replaced_plan(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    old = preview()
+    approval = inspect(old)["approval"]
+    expired = inspect(dict(old, valid_until=1))
+    assert "exact approved" in apply(approval, 2)
+    assert "expired" in apply(expired["approval"], 2)
+    assert not Path(".karakana").exists()

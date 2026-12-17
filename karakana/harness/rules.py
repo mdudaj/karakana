@@ -144,7 +144,25 @@ INTEGRATION = Rule(
           "tests/test_delivery_pr.py::test_no_self_review"),
     (7, 1, 1, 1, 1, 4, 1, 7, 1, 4, 1, 6, 2, 1, 2, 1, 10, 1, 3, 4, 1, 5),
 )
-RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION)
+OUTCOME_TESTS = "tests/test_delivery_run.py"
+OUTCOME = Rule(
+    "delivery-orchestration", "Foreground delivery controller",
+    "Bind one mode and outcome to its approved inputs and recheck each transition.",
+    "A green PR can still lack independent review. A lost reply can hide an external effect.",
+    "Consume the delegate event while the command watches. Continue only on the pinned verdict and checks.",
+    "Inspect the mode, journal and provider receipts. Resume delivery run with the same plan and digest.",
+    tuple(DELIVERY + path for path in (
+        "run.py", "commands.py", "orchestration.py", "continuation.py", "pull_request/specification.py",
+        "pull_request/controller.py", "integration/remote.py", "integration/controller.py",
+        "preview/controller.py", "release/controller.py",
+    )) + (OUTCOME_TESTS, "tests/integration_provider.py"),
+    tuple(OUTCOME_TESTS + "::test_" + name for name in (
+        "live_handoff", "pr_stops_after_review", "human_gate", "invalid_scope", "explore",
+        "qualification", "ci_and_preview_withdrawal", "expired_or_replaced_plan",
+    )),
+    (1, 1, 1, 7, 1, 1, 1, 1),
+)
+RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY, INTEGRATION, OUTCOME)
 
 
 def select(paths):

@@ -16,10 +16,7 @@ from ..recovery import Journal, _advance
 from . import github, reviews
 
 
-def inspect(spec, now):
-    """The trusted controller issues a scoped M1 snapshot after verifying the candidate."""
-    _fields(spec, "destination snapshot")
-    dest, plan = spec["destination"], spec["snapshot"]
+def validate_destination(dest):
     _fields(dest, "repo branch base evidence reviewer title", "workers")
     _name(dest["repo"], re.compile(r"[\w-]+/[\w-][\w.-]*", re.ASCII))
     for key in ("branch", "base", "evidence"):
@@ -30,6 +27,13 @@ def inspect(spec, now):
     _name(dest["reviewer"])
     _name(dest["title"], re.compile(r"[A-Za-z0-9][A-Za-z0-9 ,.:()_-]{1,119}"))
     _require(redact_value(dest) == dest and not detect_secret_like_content(packed(dest)), "Sensitive destination")
+
+
+def inspect(spec, now):
+    """The trusted controller issues a scoped M1 snapshot after verifying the candidate."""
+    _fields(spec, "destination snapshot")
+    dest, plan = spec["destination"], spec["snapshot"]
+    validate_destination(dest)
     _require(isinstance(plan, dict), "Expected a delivery snapshot")
     evaluate(plan)
     if plan["review"] == "automated":

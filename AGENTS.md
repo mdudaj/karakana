@@ -328,6 +328,10 @@ agent with no implementation role. Start the review while checks run. Use a fres
 context, the exact head and base, the acceptance criteria, diff and evidence.
 For `delivery pr`, consume the local `independent` request according to
 [the review procedure](docs/delivery/2026-12-17-independent-review.md#host-procedure).
+For `delivery run`, read live `delegate` events from stderr while the command
+watches. Use the same claim and submission procedure. Resume the approved
+plan after a watch interval while work remains pending. See the
+[delivery run guide](docs/delivery/2026-12-17-h9-delivery-orchestration.md#operator-guide).
 For other PRs, delegate directly and retain the same evidence in the handoff.
 Never accept a worker's self-review or prompt generation as a verdict.
 
