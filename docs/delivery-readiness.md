@@ -1,5 +1,7 @@
 # Delivery readiness
 
+For durable local ownership, restart and evidence intake, see [M2 delivery recovery](delivery/2026-12-17-m2-recovery.md).
+
 Use this read-only pilot to inspect a planned outcome before assigning work. It answers three questions. Can a step start now? Can the remaining path proceed without a known human checkpoint? Does the snapshot contain every required observation?
 
 **Trust boundary.** The result is conditional on the supplied snapshot. It cannot authenticate an observer, check a real branch or environment, establish permission or prove that an application ran. It makes no model calls, starts no workers, acquires no locks and sends no notifications. The existing campaign simulator is unchanged. Treat fixtures as synthetic. Never use this report as a live authorization gate.

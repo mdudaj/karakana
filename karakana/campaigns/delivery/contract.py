@@ -7,6 +7,7 @@ from ..manifest import RESOURCE, SLUG, digest
 MODES = ("explore", "preview", "pull-request", "integrate", "release")
 SCOPES = ("feature", "capability", "system")
 STRATEGIES = ("adaptive", "parallel", "sequential")
+SOURCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}")
 
 
 def _require(condition, message):
@@ -127,7 +128,7 @@ def validate(plan):
         _number(event["until"], "expiry")
         _name(event["binding"])
         _require(isinstance(event["key"], str), "Invalid proof key")
-        _name(event["source"], re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}"))
+        _name(event["source"], SOURCE)
         _require(event["kind"] in ("observed", "simulation", "claim"), "Unknown evidence kind")
         _require(event["status"] in ("pass", "fail", "pending", "uncertain"), "Unknown evidence status")
         _value(event["value"])
