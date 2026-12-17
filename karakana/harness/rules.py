@@ -111,9 +111,9 @@ CAPABILITY = Rule(
     )) + tuple(RECOVERY_TESTS + "::test_" + name for name in (
         "process_replacement", "uncertain_worker_never_replays", "restart_fence_and_draft",
         "reconcile_verified_after_lease", "resume_rechecks_authority", "resume_rejects_stale_observer",
-        "damaged_checkpoint", "no_new_authority_or_unbounded_restarts", "launcher_loss",
+        "damaged_checkpoint", "intent_mismatch_stops_reclaim", "no_new_authority_or_unbounded_restarts", "launcher_loss",
     )),
-    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 6, 1, 1),
+    (1, 3, 1, 1, 3, 3, 1, 1, 1, 1, 1, 1, 2, 5, 1, 1, 1, 4, 1, 12, 5, 1, 1),
 )
 RULES = (CLOCK, AUTHORITY, DOWNLOAD, UPGRADE, VISIBILITY, CAPABILITY)
 

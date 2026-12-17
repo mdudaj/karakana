@@ -111,7 +111,7 @@ def _advance(db, run, state, *, root=None):
                           ready_unattended=False, ready_to_finish=False, wake_on=["repeat-preview"])
         # Only the built-in local executor supplies attendance for these tasks.
         report["checkpoints"] = [v for v in report["checkpoints"] if v != "attended"]
-        report["ready_unattended"] = bool(not report["holds"] and not report["checkpoints"]
+        report["ready_unattended"] = bool(not report["holds"] and not report["checkpoints"] and not report["reconcile"]
                                            and report["next"] in ("work", "verify"))
     notice = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()[0]
     if report["ready_to_finish"] and not notice:

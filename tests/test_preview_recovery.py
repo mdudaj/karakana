@@ -93,7 +93,8 @@ def test_reconcile_verified_after_lease(tmp_path, monkeypatch):
     journal = Journal(tmp_path)
     with sqlite3.connect(journal.path) as db:
         db.execute("UPDATE attempts SET expires=0")
-    assert journal.resume(run)["reconcile"]
+    status = journal.resume(run)
+    assert status["reconcile"] and not status["ready_unattended"]
     report = supervisor.supervise(tmp_path, run)
     assert report["notice"] and actions(tmp_path, run).count("lookup") == 1
     assert actions(tmp_path, run).count("intent") == 2
@@ -118,7 +119,10 @@ def test_resume_rejects_stale_observer(checkout):
     assert "intent" not in actions(checkout, run)
 
 
-@pytest.mark.parametrize("kind", ["result", "attempt", "receipt", "missing", "learning", "notice"])
+@pytest.mark.parametrize("kind", [
+    "result", "attempt", "receipt", "missing", "learning", "notice", "lost-notice", "lost-completion",
+    "lost-observation", "lost-event", "lost-history", "changed-fingerprint",
+])
 def test_damaged_checkpoint(tmp_path, kind):
     run = controller.run_preview(tmp_path)["run"]
     journal = Journal(tmp_path)
@@ -129,6 +133,18 @@ def test_damaged_checkpoint(tmp_path, kind):
             state["preview"]["learning"] = True
         if kind == "notice":
             db.execute("UPDATE runs SET notice='unrelated'")
+        if kind == "lost-notice":
+            db.execute("UPDATE runs SET notice=NULL")
+        if kind == "lost-completion":
+            db.execute("DELETE FROM history WHERE action='complete'")
+        if kind == "lost-observation":
+            db.execute("DELETE FROM observations WHERE id='launch'")
+        if kind == "lost-event":
+            state["plan"]["events"] = [e for e in state["plan"]["events"] if e["key"] != "launch"]
+        if kind == "lost-history":
+            db.execute("DELETE FROM history WHERE action='observe'")
+        if kind == "changed-fingerprint":
+            db.execute("UPDATE observations SET fingerprint='other' WHERE id='launch'")
         if kind == "result":
             trials["full"]["result"]["audit"] = True
         if kind == "attempt":
@@ -138,10 +154,32 @@ def test_damaged_checkpoint(tmp_path, kind):
         if kind == "missing":
             del trials["full"]
         db.execute("UPDATE runs SET state=?", (json.dumps(state),))
+    before = actions(tmp_path, run).count("observe")
     assert not journal.resume(run)["notice"]
     with pytest.raises(runner.PreviewError, match="stopped"):
         supervisor.supervise(tmp_path, run)
     assert actions(tmp_path, run).count("intent") == 2
+    assert actions(tmp_path, run).count("complete") == int(kind != "lost-completion")
+    assert actions(tmp_path, run).count("observe") == before
+
+
+@pytest.mark.parametrize("damage", [
+    "DELETE FROM attempts", "UPDATE attempts SET phase='claimed'", "DELETE FROM history WHERE action='intent'",
+    "UPDATE attempts SET phase='expired'", "UPDATE attempts SET operation='other'",
+])
+def test_intent_mismatch_stops_reclaim(tmp_path, damage):
+    journal = controller.PreviewJournal(tmp_path)
+    run = controller.admit(tmp_path, "sequential", False, "roster")
+    ticket = journal.claim(run, "local-preview")
+    journal.begin(run, ticket["attempt"])
+    with sqlite3.connect(journal.path) as db:
+        db.execute(damage)
+    before = actions(tmp_path, run)
+    with pytest.raises(runner.PreviewError, match="stopped"):
+        supervisor.supervise(tmp_path, run)
+    assert Journal(tmp_path).resume(run)["holds"]["all"] == "preview-evidence-changed"
+    assert actions(tmp_path, run).count("intent") == before.count("intent")
+    assert actions(tmp_path, run).count("claim") == 1 and "complete" not in actions(tmp_path, run)
 
 
 def test_no_new_authority_or_unbounded_restarts(tmp_path, monkeypatch):

@@ -1,5 +1,6 @@
 """Durable evidence for managed local trials. The journal owns every transition."""
 
+import json
 import sys
 
 from ...manifest import digest, packed
@@ -21,6 +22,74 @@ def configuration(plan, learning):
     return digest([plan["strategy"], plan["valid_until"], plan["context"], learning])
 
 
+def _observations_match(db, run, plan, observations):
+    rows = dict(db.execute("SELECT id, fingerprint FROM observations WHERE run=?", (run,)))
+    events = [event for event in plan["events"] if not event["key"].startswith("task.")]
+    if len(rows) != len(events) or len(events) != len(observations):
+        return False
+    for event, entry in zip(events, observations):
+        key = event["key"]
+        observation = {field: event[field] for field in ("key", "binding", "source", "until", "status", "value")}
+        observation.update(id=key, actor=plan["target"]["project"] + "-observer", role="check")
+        stamp = digest(observation)
+        del observation["value"]
+        if rows.get(key) != stamp or entry != dict(observation, seq=event["seq"], fingerprint=stamp):
+            return False
+    return True
+
+
+def _intact_history(db, run, binding, saved, plan):
+    """Refuse to reclaim any reservation if durable intent and live rows disagree."""
+    phases, verified, completions, observations = {}, {}, [], []
+    attempts = {row["attempt"]: row for row in db.execute("SELECT * FROM attempts WHERE run=?", (run,))}
+    for action, raw in db.execute("SELECT action,detail FROM history WHERE run=? ORDER BY seq", (run,)):
+        detail = json.loads(raw)
+        if action == "observe":
+            observations.append(detail)
+        if action == "complete":
+            completions.append(detail)
+        if action not in ("claim", "expired", "intent", "unknown", "verified", "finish", "lookup", "failed"):
+            continue
+        attempt = detail.get("attempt")
+        row = attempts.get(attempt)
+        if not row:
+            return False
+        phase = phases.get(attempt)
+        if action == "verified":
+            if phase != "started" or attempt in verified:
+                return False
+            verified[attempt] = detail.get("result")
+            continue
+        if row["operation"] != detail.get("operation") or row["operation"] != operation_id(run, binding, row["name"]):
+            return False
+        if action == "claim" and phase is None and detail.get("key") == row["name"]:
+            phases[attempt] = "claimed"
+        elif action == "expired" and phase == "claimed":
+            phases[attempt] = "expired"
+        elif action == "intent" and phase == "claimed" and detail.get("binding") == binding:
+            phases[attempt] = "started"
+        elif action == "unknown" and phase == "started":
+            phases[attempt] = "unknown"
+        elif action == "failed" and phase in ("started", "unknown"):
+            phases[attempt] = "failed"
+        elif (action, phase) in (("finish", "started"), ("lookup", "unknown")):
+            if detail.get("resolution") != "confirmed" or detail.get("source") != row["receipt"]:
+                return False
+            phases[attempt] = "confirmed"
+        else:
+            return False
+    if not _observations_match(db, run, plan, observations):
+        return False
+    if phases != {key: row["phase"] for key, row in attempts.items()}:
+        return False
+    if verified != {item["attempt"]: digest(item["result"]) for item in saved["trials"].values()}:
+        return False
+    notice, = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()
+    if notice is None:
+        return not completions
+    return notice == operation_id(run, binding, "complete") and completions == [dict(notice=notice, binding=binding)]
+
+
 def consistent(db, run, state, status):
     """Check receipts in both directions, including when a generic reader asks for readiness."""
     plan, target = state["plan"], status["target"]
@@ -34,9 +103,6 @@ def consistent(db, run, state, status):
             or target["mode"] != "preview" or target["environment"] != "capability-preview"
             or plan["journeys"] != spec.journeys):
         return False
-    notice, = db.execute("SELECT notice FROM runs WHERE id=?", (run,)).fetchone()
-    if notice is not None and notice != operation_id(run, status["binding"], "complete"):
-        return False
     trials = {}
     confirmed = set()
     for name, item in saved["trials"].items():
@@ -48,16 +114,14 @@ def consistent(db, run, state, status):
                          (run, item.get("attempt"), operation, key)).fetchone()
         if not row or row["phase"] not in ("started", "unknown", "confirmed"):
             return False
-        detail = packed(dict(attempt=row["attempt"], result=digest(item["result"])))
-        if not db.execute("SELECT 1 FROM history WHERE run=? AND action='verified' AND detail=?",
-                          (run, detail)).fetchone():
-            return False
         if row["phase"] == "confirmed":
             source = "trial/" + digest(item["result"])
             if row["receipt"] != source or status["proof"][key].get("source") != source:
                 return False
             confirmed.add(name)
         trials[name] = item["result"]
+    if not _intact_history(db, run, status["binding"], saved, plan):
+        return False
     if not status["holds"] and confirmed != set(status["completed"]):
         return False
     source = "verification/" + digest(trials)
