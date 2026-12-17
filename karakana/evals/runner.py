@@ -94,12 +94,25 @@ class EvalRunner:
             "provider": route["provider"],
             "model": route["model"],
             "task_type": task_type,
-            "safety_flags": _safety_flags(),
+            "safety_flags": [] if live else _safety_flags(),
         }
         try:
             output = self._compose_case_output(case, route)
             if live:
-                output = self._append_live_response(output, route["provider"], route["model"], case)
+                expected = case.expectations
+                if not (expected.must_include or expected.required_sections or expected.min_length):
+                    # Route and negative-only assertions cannot establish that an answer did work.
+                    result = judge_output("", case, metadata)
+                    if result.status != "failed":
+                        result.status = "warning"
+                        result.score = 0.0
+                    result.warnings.append("No positive response criterion. Provider call omitted.")
+                    return result
+                answer = self._live_response(output, route["provider"], route["model"], case)
+                if not answer.strip() or " ".join(output.split()) in " ".join(answer.split()):
+                    return EvalCaseResult(case_id=case.id, status="failed", score=0.0,
+                                          failed_checks=["Missing answer or repeated prompt"])
+                output = answer
             return judge_output(output, case, metadata)
         except Exception as exc:
             return EvalCaseResult(case_id=case.id, status="error", score=0.0, failed_checks=[str(exc)], output_excerpt="")
@@ -141,14 +154,14 @@ class EvalRunner:
             + "\n\n".join(context)
         )
 
-    def _append_live_response(self, output: str, provider_name: str, model_name: str, case: EvalCase) -> str:
+    def _live_response(self, output: str, provider_name: str, model_name: str, case: EvalCase) -> str:
         registry = default_registry()
         provider = registry.get(provider_name)
         if not provider.is_configured():
             raise ModelProviderError(f"Provider is not configured: {provider_name}")
         request = provider.build_request(output, model_name, task_type=case.input.task_type, project=case.input.project, skill=case.input.skill)
         response = provider.complete(request)
-        return output + "\n\n## Model Response\n\n" + response.content
+        return response.content
 
     @staticmethod
     def _build_report(eval_run_id: str, started_at: str, results: list[EvalCaseResult]) -> EvalRunReport:
