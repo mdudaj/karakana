@@ -16,6 +16,9 @@ query($owner:String!, $name:String!, $branch:String!, $head:String!, $base:Strin
     pullRequests(headRefName:$branch,first:2) {
       totalCount
       nodes {
+        id mergeable mergeStateStatus
+        reviewRequests(first:1) { totalCount }
+        reviewThreads(first:100) { pageInfo { hasNextPage } nodes { isResolved } }
         number body createdAt state isDraft headRefName baseRefName headRefOid baseRefOid
         headRepository { nameWithOwner }
         author { login __typename }
@@ -25,7 +28,7 @@ query($owner:String!, $name:String!, $branch:String!, $head:String!, $base:Strin
           nodes { state author { login __typename } commit { oid } }
         }
         commits(last:1) { nodes { commit {
-          oid
+          oid tree { oid }
           statusCheckRollup { contexts(first:100) {
             pageInfo { hasNextPage }
             nodes {

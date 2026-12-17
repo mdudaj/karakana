@@ -111,6 +111,16 @@ def _poll(journal, run, info, publish, provider):
         if not pr:
             raise github.Unavailable("Unconfirmed publication. Resume with --monitor and the same input.")
         journal.finish(run, ticket["attempt"], f"github/pr/{pr['number']}")
+    elif pr and not report["outstanding"] and report["queue"] == ["pr"] and not publish:
+        # A host may have repaired an existing PR and linked the fresh operation.
+        # Confirm it under an owned read-only attempt. Never transfer the old review.
+        ticket = journal.claim(run, "github-observer", lease=60)
+        _require(ticket["operation"] == operation, "Observation scope changed")
+        journal.begin(run, ticket["attempt"])
+        confirmed = provider.lookup(dest, target, operation)
+        _require(confirmed and confirmed["number"] == pr["number"], "PR changed during confirmation")
+        pr = confirmed
+        journal.finish(run, ticket["attempt"], f"github/pr/{pr['number']}")
     elif report["outstanding"]:
         attempt, = report["outstanding"]
         if attempt["phase"] == "unknown" and attempt["operation"] == operation and pr:
@@ -141,7 +151,8 @@ def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github
     info = inspect(spec, int(clock()))
     if not monitor and publish is None:
         _require(not watch, "Choose --monitor or --publish before watching")
-        return dict(status="local", **info)
+        run = digest([info["target"]["project"], info["target"]["outcome"]])[:24]
+        return dict(status="local", marker=github.marker(operation_id(run, info["binding"], "pr")), **info)
     _require(publish is None or (not monitor and publish == info["approval"]),
              "Use --monitor alone or --publish with the inspected binding")
     journal = Publication(root, clock=clock)
