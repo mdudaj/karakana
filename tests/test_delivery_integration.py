@@ -329,3 +329,44 @@ def test_combined_result_not_recorded_after_revocation(host, monkeypatch):
         host.apply()
     assert host.writes == [17]
     assert not any(e["detail"].get("event") == "complete" for e in host.journal.history(host.run))
+
+
+@pytest.mark.parametrize("service", ["monitor", "recovery"])
+def test_withdrawal_during_preflight_prevents_intent_and_squash(host, monkeypatch, service):
+    host.publish()
+
+    def withdraw(root, tree):
+        ready = [x for x in host.entry["spec"]["snapshot"]["ready"] if x != service]
+        Journal(root, clock=host.journal.clock).control(host.run, 1, dict(ready=ready, reason="offline"))
+        return host.journey(root, tree)
+
+    monkeypatch.setattr(roster, "verify", withdraw)
+    with pytest.raises(ValueError, match="Authority"):
+        host.apply()
+    assert not host.writes
+    assert not any(e["action"] == "integration" for e in host.journal.history(host.run))
+
+
+def test_repaired_pr_requires_fresh_operation_and_review(host):
+    host.publish()
+    previous = host.run
+    spec = host.entry["spec"]
+    snapshot = spec["snapshot"]
+    snapshot["target"].update(outcome="repaired", head="d" * 40)
+    from karakana.campaigns.delivery.readiness import evaluate
+    for event in snapshot["events"]:
+        event["binding"] = evaluate(snapshot)["binding"]
+    host.pr["headRefOid"] = "d" * 40
+    host.pr["commits"]["nodes"][0]["commit"].update(oid="d" * 40, tree={"oid": "d" * 40})
+    with pytest.raises(ValueError, match="Existing PR"):
+        host.apply()
+    local = deliver(host.root, spec, clock=host.journal.clock)
+    host.pr["body"] = local["marker"] + " " + local["evidence"]
+    assert host.apply()["status"] == "delegate"
+    assert not host.writes and len(host.pulls) == 1
+    observation = deliver(host.root, spec, monitor=True, clock=host.journal.clock)
+    host.run = observation["run"]
+    assert host.run != previous
+    host.approve()
+    assert host.apply()["status"] == "partial"
+    assert host.writes == [17]

@@ -107,6 +107,7 @@ def _admit(store, plan, index, root, guard):
         state = load(db, run, now)
         current = evaluate(state["plan"])
         _require(current["ready_to_finish"] and current["binding"] == report["binding"]
+                 and {"monitor", "recovery"} <= set(state["plan"]["ready"])
                  and state.get("pr_confirmed") and now < plan["valid_until"] and guard(),
                  "Authority or evidence changed before merge")
         if decision:
@@ -152,7 +153,8 @@ def _advance(store, root, plan, guard):
         outcome = dict(notice=digest([_scope(plan), shas, journey]), journey=journey)
         with store.transaction() as (db, now):
             state = load(db, last["publication"], now)
-            _require(now < plan["valid_until"] and guard() and state["plan"]["state"] == "active",
+            _require(now < plan["valid_until"] and guard() and state["plan"]["state"] == "active"
+                     and {"monitor", "recovery"} <= set(state["plan"]["ready"]),
                      "Grant changed during verification")
             _record(db, last["publication"], now, plan["group"], "complete", **outcome)
     return dict(status="complete", merged=shas, notice=outcome["notice"], journey=outcome["journey"])
