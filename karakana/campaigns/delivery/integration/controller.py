@@ -104,7 +104,7 @@ def _authorized(db, now, merged):
 def _admit(store, plan, index, root, guard, merged):
     entry = plan["candidates"][index]
     spec = entry["spec"]
-    report = deliver(root, spec, monitor=True, clock=store.clock, recover=True)
+    report = deliver(root, spec, monitor=True, clock=store.clock, recover=True, include_poll=True)
     if report.get("independent") and report["independent"]["action"] in ("delegate", "repair", "escalate"):
         return None, dict(status=report["independent"]["action"], run=report["run"], independent=report["independent"])
     if report["status"] != "complete":
@@ -142,7 +142,8 @@ def _dispatch(store, plan, index, guard, merged, report, tree):
         _require(state["remote_pr"] == github.identity(pr), "PR identity changed before integration")
         _require(current["ready_to_finish"] and current["binding"] == report["binding"]
                  and {"monitor", "recovery"} <= set(state["plan"]["ready"])
-                 and state.get("pr_confirmed") and now < plan["valid_until"] and guard(),
+                 and state.get("pr_confirmed") and state["poll"] == report["poll"]
+                 and now < plan["valid_until"] and guard(),
                  "Authority or evidence changed before merge")
         if decision:
             _require(state["independent"]["result"] == decision["result"]

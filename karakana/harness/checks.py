@@ -32,7 +32,7 @@ def _run(root, selectors, report):
                PYTHONPATH=str(root), PYTHONPYCACHEPREFIX=str(report.parent / "cache"))
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
            "--junitxml", str(report), *selectors]
-    return subprocess.run(cmd, cwd=root, env=env, timeout=120, stdout=subprocess.DEVNULL,
+    return subprocess.run(cmd, cwd=root, env=env, timeout=240, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL).returncode
 
 

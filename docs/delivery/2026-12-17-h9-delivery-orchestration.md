@@ -62,6 +62,10 @@ Keep the default SQLite rollback journal mode. Its read lock prevents a
 control update from committing during the final plan and deadline checks.
 A write already admitted may finish after subsequent withdrawal. Only current
 passing observations determine the deadline for a squash.
+The publication poll ID must still match at the final review check and at
+PR completion. A newer monitor invalidates a stale response even when CI
+stays green. The engineering suite has a four-minute process limit to allow
+for concurrent subprocess drills. Missing or incomplete results still fail.
 
 ### Publish a prepared roster branch
 

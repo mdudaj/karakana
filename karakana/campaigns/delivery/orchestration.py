@@ -225,7 +225,7 @@ def _publication(root, info, state, store, current):
 
     _require(guard(), "Delivery stopped before publication")
     if "integration" not in state:
-        report = deliver(root, spec, publish=digest(spec), recover=True, guard=guard)
+        report = deliver(root, spec, publish=digest(spec), recover=True, guard=guard, include_poll=True)
         result = {k: report[k] for k in ("status", "url", "run", "checks", "reason", "independent") if k in report}
         review = report.get("independent") or {}
         if report["status"] == "repair" or report.get("review") == "changes-requested":
@@ -240,14 +240,15 @@ def _publication(root, info, state, store, current):
         _require(pr, "Missing PR at review gate")
         with store.transaction() as (db, now):
             publication = load(db, report["run"], now)
-            _require(publication["remote_pr"] == github.identity(pr) and publication["pr_confirmed"]
+            _require(publication["poll"] == report["poll"] and publication["pr_confirmed"]
+                     and publication["remote_pr"] == github.identity(pr)
                      and {"monitor", "recovery"} <= set(publication["plan"]["ready"])
                      and evaluate(publication["plan"])["ready_to_finish"], "Publication changed at review gate")
         candidate = dict(number=pr["number"], spec=spec)
         remote.reviewed(pr, plan, candidate, info["tree"])
         if plan["mode"] == "pull-request":
             _require(guard(), "Delivery stopped at review gate")
-            return result | dict(receipt=report["notice"], poll=publication["poll"])
+            return result | dict(receipt=report["notice"], poll=report["poll"])
         integration = dict(mode="integrate", group=plan["outcome"], repo=dest["repo"], base=dest["base"],
                            start=plan["base"], branches=[dest["branch"]], review=plan["review"],
                            checks=plan["checks"], grant="squash", valid_until=spec["snapshot"]["valid_until"],

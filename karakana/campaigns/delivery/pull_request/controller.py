@@ -236,13 +236,13 @@ def _poll(journal, run, info, publish, provider, recover, guard, branch):
     else:
         _require(report["next"] == "wait", "Evidence expired or held. Inspect recovery status.")
         status = "waiting"
-    return dict(status=status, run=run, url=f"https://github.com/{dest['repo']}/pull/{pr['number']}",
+    return dict(status=status, run=run, poll=poll, url=f"https://github.com/{dest['repo']}/pull/{pr['number']}",
                 checks=checks, review=review, notice=report["notice"],
                 independent=report.get("independent"))
 
 
 def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github, clock=time.time,
-            recover=False, guard=lambda: True):
+            recover=False, guard=lambda: True, include_poll=False):
     info = inspect(spec, int(clock()))
     if not monitor and publish is None:
         _require(not watch, "Choose --monitor or --publish before watching")
@@ -262,6 +262,10 @@ def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github
                 _require(guard(), "Publication input changed")
                 journal.reserve(run, branch)
                 result = _poll(journal, run, info, publish, provider, recover, guard, branch)
+                # Controllers carry this token through any later provider reads.
+                # Keep it out of the standalone publication report.
+                if not include_poll:
+                    result.pop("poll", None)
         except github.Unavailable:
             if time.monotonic() >= deadline:
                 raise

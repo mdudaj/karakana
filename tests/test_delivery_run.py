@@ -390,3 +390,45 @@ def test_superseded_proof_does_not_expire_integration(host, monkeypatch):
     monkeypatch.setattr(specification, "prepare", prepare)
     host.publish()
     assert host.apply()["status"] == "partial" and host.writes == [17]
+
+
+@pytest.mark.parametrize("policy", ["independent", "human"])
+def test_superseded_review(candidate, monkeypatch, policy):
+    candidate.update(mode="pull-request", grants=["preview", "publish"], review=policy)
+    path = Path("provider")
+    if policy == "human":
+        del candidate["destination"]["workers"]
+        pr = json.loads(path.read_text())
+        pr["reviews"]["nodes"].append(dict(author=dict(login="technical", __typename="User"),
+                                           commit=dict(oid=candidate["head"]), state="APPROVED"))
+        path.write_text(json.dumps(pr))
+    approval = inspect(candidate)["approval"]
+    if policy == "independent":
+        submit(apply(approval, 3)["run"], "reader")
+    deliver = orchestration.deliver
+    lookup = orchestration.github.lookup
+    observed = []
+
+    def monitor(root, spec, **options):
+        report = deliver(root, spec, **options)
+
+        def race(*args):
+            earlier = lookup(*args)
+            monkeypatch.setattr(orchestration.github, "lookup", lookup)
+            pr = json.loads(path.read_text())
+            pr["reviewDecision"] = "CHANGES_REQUESTED"
+            path.write_text(json.dumps(pr))
+            newer = deliver(root, spec, monitor=True)
+            assert newer["checks"] == report["checks"]
+            observed.append(newer["review"])
+            return earlier
+
+        monkeypatch.setattr(orchestration.github, "lookup", race)
+        return report
+
+    monkeypatch.setattr(orchestration, "deliver", monitor)
+    with pytest.raises(ValueError, match="Publication changed at review gate"):
+        orchestration.advance(Path.cwd(), candidate, approval, lambda: True)
+    assert observed == ["changes-requested"] and Path("writes").read_text().splitlines() == ["create"]
+    with Journal(Path.cwd()).transaction() as (db, now):
+        assert "notice" not in json.loads(db.execute("SELECT state FROM outcomes").fetchone()[0])
