@@ -273,3 +273,67 @@ def test_watch_recovers_receipt_read(host, monkeypatch):
     monkeypatch.setattr(remote, "receipt", intermittent)
     assert host.apply(watch=60)["status"] == "complete"
     assert len(reads) == 3 and len(set(reads)) == 1 and host.writes == [17]
+
+
+@pytest.mark.parametrize("stage", ["successor", "complete"])
+@pytest.mark.parametrize("missing", ["inputs", "ci", "review"])
+def test_all_predecessor_gates_remain_required(host, stage, missing):
+    if stage == "complete":
+        host.plan["branches"].pop()
+    host.publish()
+    first = host.run
+    ready = [key for key in host.entry["spec"]["snapshot"]["ready"] if key != missing]
+    host.apply()
+    if stage == "successor":
+        host.publish()
+    journal = Journal(host.root, clock=host.journal.clock)
+    assert journal.control(first, 1, dict(ready=ready, reason="withdraw"))["holds"]
+    with pytest.raises(ValueError, match="Grant changed"):
+        host.apply()
+    assert host.writes == [17]
+
+
+@pytest.mark.parametrize("elapsed", [0, 61])
+def test_legacy_unknown_branch_holds_new_publication(workspace, elapsed):
+    from karakana.campaigns.delivery.readiness import evaluate
+
+    publish, _ = workspace
+    plan = json.loads(Path("spec").read_text())["snapshot"]
+    plan["target"]["outcome"] = "earlier"
+    plan["tasks"][0]["repo"] = "previous"
+    plan["capacity"]["slots"] = 2
+    binding = evaluate(plan)["binding"]
+    for event in plan["events"]:
+        event["binding"] = binding
+    # The pre-H8 publisher used this generic schema without a protected branch identity.
+    legacy = Journal(Path.cwd(), clock=lambda: time.time() - elapsed)
+    run = legacy.start(plan)["run"]
+    ticket = legacy.claim(run, "github-publisher")
+    legacy.begin(run, ticket["attempt"])
+    assert "Unscoped publication intent" in command(*publish, code=2)
+    assert not Path("writes").exists()
+
+
+def test_missing_confirmed_pr_holds_replacement(workspace):
+    from karakana.campaigns.delivery.readiness import evaluate
+
+    publish, _ = workspace
+    original = command(*publish)
+    path = Path("provider")
+    pr = json.loads(path.read_text())
+    pr["body"] = ""
+    path.write_text(json.dumps(pr))
+    spec = json.loads(Path("spec").read_text())
+    spec["snapshot"]["target"]["outcome"] = "replacement"
+    binding = evaluate(spec["snapshot"])["binding"]
+    for event in spec["snapshot"]["events"]:
+        event["binding"] = binding
+    Path("spec").write_text(json.dumps(spec))
+    assert "previous PR receipt" in command("pr", "spec", "--publish", digest(spec), code=2)
+    # A verified repair links a new marker to the same PR. It never inherits the first review.
+    local = command("pr", "spec", "--json")
+    pr["body"] = local["marker"] + " " + local["evidence"]
+    path.write_text(json.dumps(pr))
+    repair = command("pr", "spec", "--monitor", "--json")
+    assert repair["independent"]["action"] == "delegate" and repair["run"] != original["run"]
+    assert Path("writes").read_text().splitlines() == ["create"]

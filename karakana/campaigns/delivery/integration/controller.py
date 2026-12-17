@@ -95,7 +95,7 @@ def _authorized(db, now, merged):
     for item in merged:
         state = load(db, item["publication"], now)
         publication = state["plan"]
-        _require(publication["state"] == "active" and now < publication["valid_until"]
+        _require(not evaluate(publication)["holds"]
                  and {"monitor", "recovery"} <= set(publication["ready"])
                  and {"preview", "publish"} <= set(publication["grants"])
                  and state.get("publication"), "Grant changed during verification")

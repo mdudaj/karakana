@@ -71,11 +71,32 @@ class Publication(Journal):
             pending = db.execute("SELECT DISTINCT run FROM attempts WHERE run<>? AND name='pr' "
                                  "AND phase IN ('started','unknown') AND worker='github-publisher'", (run,))
             for other, in pending:
-                _require(load(db, other, now).get("branch_scope") != branch,
+                previous = load(db, other, now)
+                _require(previous.get("publication") and previous.get("branch_scope"),
+                         "Unscoped publication intent. Reconcile on the original build before publishing.")
+                _require(previous["branch_scope"] != branch,
                          "Reconcile the earlier publication on this branch before a new operation")
             if "branch_scope" not in state:
                 state["branch_scope"] = branch
                 save(db, run, now, state)
+
+    def allow_create(self, run, branch):
+        """An empty provider response cannot erase a receipt for this source branch."""
+        with self.transaction() as (db, now):
+            check_publications(db, now)
+            target = self._worker_state(db, run, now)["plan"]["target"]
+            rows = db.execute("SELECT DISTINCT run FROM attempts WHERE run<>? AND name='pr' "
+                              "AND phase='confirmed'", (run,))
+            for other, in rows:
+                prior = load(db, other, now)
+                scope = prior.get("branch_scope")
+                original = prior["plan"]["target"]
+                if scope:
+                    conflict = scope == branch
+                else:
+                    conflict = original["policy"] == target["policy"] or original["head"] == target["head"]
+                _require(not conflict, "A previous PR receipt conflicts with an empty lookup. "
+                         "Inspect the existing PR and use --monitor for a verified repair.")
 
     def reclaim(self, run, operation):
         """Only the exclusive publisher can retire a claim with no committed intent."""
@@ -128,7 +149,7 @@ class Publication(Journal):
             return result
 
 
-def _poll(journal, run, info, publish, provider, recover, guard):
+def _poll(journal, run, info, publish, provider, recover, guard, branch):
     dest, target, seal = info["destination"], info["target"], info["binding"]
     poll = uuid4().hex
     operation = operation_id(run, seal, "pr")
@@ -137,6 +158,7 @@ def _poll(journal, run, info, publish, provider, recover, guard):
     report = journal.refresh(run, seal, poll)
     pr = provider.lookup(dest, target, operation)
     if not pr and not report["outstanding"] and report["queue"] == ["pr"] and publish:
+        journal.allow_create(run, branch)
         ticket = journal.claim(run, "github-publisher", lease=60)
         _require(ticket["operation"] == operation, "Publication scope changed")
         _require(guard(), "Publication input changed before dispatch")
@@ -210,7 +232,7 @@ def deliver(root, spec, *, publish=None, monitor=False, watch=0, provider=github
                 _require(lock is not None, "Another publisher is active")
                 _require(guard(), "Publication input changed")
                 journal.reserve(run, branch)
-                result = _poll(journal, run, info, publish, provider, recover, guard)
+                result = _poll(journal, run, info, publish, provider, recover, guard, branch)
         except github.Unavailable:
             if time.monotonic() >= deadline:
                 raise
