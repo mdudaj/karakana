@@ -184,3 +184,12 @@ def test_default_and_fallback_select_every_rule(project, monkeypatch, paths):
     monkeypatch.setattr(rules, "select", narrowed)
     finding, = invoke()["findings"]
     assert finding["kind"] == "selection" and finding["path"] == INDEX
+
+
+def test_links_outside_guide_set_check_file_only(project):
+    guide = project / MAINTENANCE
+    with guide.open("a") as out:
+        out.write("\n[Group delivery](../engineering-process.md#delivering-an-approved-group)\n")
+    assert invoke(0)["findings"] == []
+    (project / "docs/engineering-process.md").unlink()
+    assert any(f["kind"] == "link" and f["path"] == MAINTENANCE for f in invoke()["findings"])

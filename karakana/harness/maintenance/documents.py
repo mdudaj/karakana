@@ -69,8 +69,6 @@ def documents(root, commands, report):
 
     def has_anchor(path, anchor):
         # The mapped operator guides use simple, unique Markdown headings.
-        if path not in GUIDES and path != MAP:
-            return False
         items = tokens(path)
         return any(re.sub(r"[^\w -]", "", items[i+1].content.lower()).replace(" ", "-") == anchor
                    for i, item in enumerate(items) if item.type == "heading_open")
@@ -102,7 +100,7 @@ def documents(root, commands, report):
                 links.add(target)
                 if PurePosixPath(target).is_absolute() or target.startswith("../") or not local_file(root, target):
                     report("link", path, "Broken local reference.", "Link to an existing checkout file.", line)
-                elif anchor and not has_anchor(target, anchor):
+                elif anchor and target in (MAP, *GUIDES) and not has_anchor(target, anchor):
                     report("anchor", path, "Missing guide heading.", "Restore the heading or update its link.", line)
             if path in REQUIRED:
                 for number, text in examples:
