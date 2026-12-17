@@ -19,6 +19,7 @@ PILOT, UPGRADE, DIAGNOSIS, MAINTENANCE = (
 )
 GUIDES = (PILOT, UPGRADE, DIAGNOSIS, MAINTENANCE)
 READINESS = "karakana/campaigns/delivery/readiness.py"
+PREFIX = re.compile(r"^(?:python(?:3(?:\.\d+)?)?\s+-m\s+)?karakana\s+harness\b")
 REQUIRED = {
     MAP: {"explain", "check", "diagnose", "trace", "maintain"},
     "README.md": {"explain", "check", "diagnose", "maintain"},
@@ -30,7 +31,7 @@ REQUIRED = {
 def example(root, commands, text):
     """Parse arguments against the registered interface. Never invoke a command."""
     try:
-        _, _, name, *args = shlex.split(text)
+        name, *args = shlex.split(text)
         if name == "--help" and not args:
             return "help"
         if name not in commands:
@@ -105,9 +106,10 @@ def documents(root, commands, report):
                     report("anchor", path, "Missing guide heading.", "Restore the heading or update its link.", line)
             if path in REQUIRED:
                 for number, text in examples:
-                    if not re.match(r"^karakana\s+harness\b", text):
+                    prefix = PREFIX.match(text)
+                    if not prefix:
                         continue
-                    name = example(root, commands, text)
+                    name = example(root, commands, text[prefix.end():])
                     if name:
                         seen.add(name)
                     else:

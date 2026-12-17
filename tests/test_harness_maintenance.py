@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from karakana.harness import rules
 from karakana.harness.commands import app
 from karakana.harness.maintenance import INDEX, VERIFY
-from karakana.harness.maintenance.documents import DIAGNOSIS, ENTRIES, GUIDES, MAP, READINESS
+from karakana.harness.maintenance.documents import DIAGNOSIS, ENTRIES, GUIDES, MAINTENANCE, MAP, READINESS
 from tests.test_harness_checks import ROOT, checkout  # noqa: F401
 
 
@@ -45,6 +45,7 @@ def project(checkout):
     (MAP, "trace RUN_ID", "trace", "command"),
     (DIAGNOSIS, "--fault viewer-leak", "--fault stale", "command"),
     (DIAGNOSIS, "--reproduce RUN_ID", "--replay RUN_ID", "command"),
+    (MAINTENANCE, "python -m karakana harness maintain", "python -m karakana harness maintenance --bogus", "command"),
     ("README.md", "karakana harness maintain", "karakana harness unused", "command"),
     (READINESS, "def evaluate(", "import socket\n\ndef evaluate(", "boundary"),
     ("tests/test_harness_replay.py", "def test_snapshot_only(", "def was_snapshot_only(", "test"),
@@ -148,3 +149,38 @@ def test_selection_drift_even_with_intact_rule_paths(project, monkeypatch):
     monkeypatch.setattr(rules, "select", lambda paths: ((), "paths") if paths == [READINESS] else original(paths))
     finding, = invoke()["findings"]
     assert finding["kind"] == "selection" and READINESS in finding["reason"]
+
+
+def test_setup_only_cannot_replace_gate_assertion(project):
+    gate = project / "tests/test_harness_maintenance.py"
+    gate.write_text("def test_repository_maintenance(monkeypatch):\n    monkeypatch.chdir(ROOT)\n")
+    finding, = invoke()["findings"]
+    assert finding["kind"] == "gate"
+
+
+def test_changed_checkout_faults_cannot_use_installed_copy(project):
+    events = "karakana/harness/diagnostics/events.py"
+    path = project / events
+    path.write_text(path.read_text().replace("viewer-leak", "viewer-leak-two"))
+    finding, = invoke()["findings"]
+    assert finding["kind"] == "checkout" and finding["path"] == events
+    result = subprocess.run([sys.executable, "-B", "-m", "karakana", "harness", "maintain", "--json"],
+                            cwd=project, env={"PYTHONPATH": str(project)}, capture_output=True, timeout=15)
+    assert result.returncode == 1
+    finding, = json.loads(result.stdout)["findings"]
+    assert finding["path"] == DIAGNOSIS and finding["kind"] == "command"
+
+
+@pytest.mark.parametrize("paths", [
+    [], ["unmapped.file"], [rules.DELIVERY + "contract.py"], [READINESS, "unmapped.file"],
+])
+def test_default_and_fallback_select_every_rule(project, monkeypatch, paths):
+    original = rules.select
+
+    def narrowed(items):
+        selected, scope = original(items)
+        return (selected[:1], scope) if items == paths else (selected, scope)
+
+    monkeypatch.setattr(rules, "select", narrowed)
+    finding, = invoke()["findings"]
+    assert finding["kind"] == "selection" and finding["path"] == INDEX

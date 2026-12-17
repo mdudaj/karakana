@@ -8,13 +8,21 @@ from . import EXPECTED, INDEX, INVENTORY, local_file
 
 
 def _has_check(node):
-    for stmt in node.body:
-        for item in ast.walk(stmt):
-            if isinstance(item, (ast.Call, ast.Raise)):
-                return True
-            if isinstance(item, ast.Assert) and not isinstance(item.test, ast.Constant):
-                return True
+    for item in ast.walk(node):
+        if isinstance(item, ast.Assert) and not isinstance(item.test, ast.Constant):
+            return True
+        if isinstance(item, ast.Call) and ast.unparse(item.func) in ("expect", "pytest.raises"):
+            return True
     return False
+
+
+def _checks_scan(node):
+    # This specific gate must assert on the result of the zero-exit CLI run.
+    return node and any(
+        isinstance(call, ast.Call) and ast.unparse(call) == "invoke(0)"
+        for stmt in node.body if isinstance(stmt, ast.Assert)
+        for call in ast.walk(stmt.test)
+    )
 
 
 def enforcement(root, report):
@@ -30,9 +38,15 @@ def enforcement(root, report):
 
     gate = "tests/test_harness_maintenance.py"
     test = functions(gate).get("test_repository_maintenance")
-    if not test or not _has_check(test):
-        report("gate", gate, "The PR maintenance test is missing or empty.",
+    if not _checks_scan(test):
+        report("gate", gate, "The PR maintenance test no longer asserts a successful scan.",
                "Restore test_repository_maintenance and run pytest with a deliberate defect.")
+    for paths, scope in (([], "all"), (["unmapped.file"], "full-fallback"),
+                         ([rules.DELIVERY + "contract.py"], "full-fallback"),
+                         ([rules.DELIVERY + "readiness.py", "unmapped.file"], "full-fallback")):
+        if rules.select(paths) != (rules.RULES, scope):
+            report("selection", INDEX, f"Expected all rules for {', '.join(paths) or 'the default selection'}.",
+                   "Run all rules when paths are absent, shared or unknown.")
     active = {r.id: r for r in rules.RULES}
     if len(active) != len(rules.RULES):
         report("rule", INDEX, "Duplicate rule IDs hide which guarantee applies.", "Give each rule a unique ID.")

@@ -34,8 +34,9 @@ def scan(root: Path, commands):
     # An installed CLI can inspect a matching archive. Never silently check the
     # installed index or command definitions in place of a changed checkout.
     source = Path(__file__).resolve().parents[3]
-    for name in ("karakana/__init__.py", INDEX, INVENTORY, "karakana/harness/commands.py", "karakana/harness/boundaries.py",
-                 "karakana/harness/diagnostics/commands.py", "karakana/harness/maintenance/__init__.py",
+    for name in ("karakana/__init__.py", INDEX, INVENTORY, "karakana/harness/commands.py",
+                 "karakana/harness/boundaries.py", "karakana/harness/diagnostics/commands.py",
+                 "karakana/harness/diagnostics/events.py", "karakana/harness/maintenance/__init__.py",
                  "karakana/harness/maintenance/documents.py", "karakana/harness/maintenance/enforcement.py"):
         if not local_file(root, name) or (source / name).read_bytes() != (root / name).read_bytes():
             report("checkout", name, "The running harness does not match this checkout.",
