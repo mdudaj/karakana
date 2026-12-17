@@ -3,6 +3,8 @@
 from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
+import sys
+import time
 from unittest.mock import patch
 
 import pytest
@@ -17,16 +19,30 @@ FIXTURE = Path(__file__).parents[1] / "docs/examples/roster-readiness.json"
 def prohibit_host_access():
     # Resolve patch targets before disabling I/O. Restore each one before
     # pytest does timing, introspection or any failure reporting.
+    # A helper may bind a built-in clock before replay, including via a
+    # from-import or a default argument. Observe the call by identity.
+    clocks = {id(getattr(time, name)): name for name in (
+        "time", "time_ns", "monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns",
+    )}
+
+    def observe(frame, event, function):
+        if event == "c_call" and id(function) in clocks:
+            raise AssertionError(f"Readiness consulted time.{clocks[id(function)]}. Use snapshot facts only.")
+
     targets = (
-        "time.time", "time.time_ns", "time.monotonic", "time.monotonic_ns",
-        "time.perf_counter", "os.getenv", "subprocess.Popen", "sqlite3.connect",
+        "os.getenv", "subprocess.Popen", "sqlite3.connect",
         "socket.socket.connect", "fcntl.flock", "os.open", "io.open", "builtins.open",
     )
     with ExitStack() as stack:
         for target in targets:
             failure = AssertionError(f"Readiness consulted {target}. Use snapshot facts only.")
             stack.enter_context(patch(target, side_effect=failure))
-        yield
+        previous = sys.getprofile()
+        try:
+            sys.setprofile(observe)
+            yield
+        finally:
+            sys.setprofile(previous)
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -41,8 +57,6 @@ def test_snapshot_only(mode, scope):
 
 
 def test_guard_catches_eager_default(monkeypatch):
-    import time
-
     plan = json.loads(FIXTURE.read_text())
     validate = readiness.validate
 

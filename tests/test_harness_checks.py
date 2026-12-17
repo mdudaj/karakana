@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from karakana.harness import checks
 from karakana.harness.boundaries import violations
 from karakana.harness.commands import app
-from karakana.harness.rules import CLOCK, DELIVERY, RULES
+from karakana.harness.rules import CLOCK, DELIVERY, DOWNLOAD, RULES
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,12 +52,18 @@ def test_forbidden_dependencies_identified_before_execution(checkout, source):
     assert failure["repair"] and failure["rerun"]
 
 
-def test_indirect_eager_clock_fallback_fails_guarded_replay(checkout):
+@pytest.mark.parametrize(("dependency", "call"), [
+    ("import time", "time.time()"),
+    ("from time import time as host_clock", "host_clock()"),
+])
+def test_indirect_eager_clock_fallback_fails_guarded_replay(checkout, dependency, call):
     helper = checkout / "karakana/campaigns/manifest.py"
-    helper.write_text(helper.read_text().replace("def packed(value) -> str:", """def packed(value) -> str:
-    import time
+    helper.write_text(helper.read_text().replace("def packed(value) -> str:", f"""{dependency}
+
+
+def packed(value) -> str:
     if isinstance(value, dict):
-        value.get("now", int(time.time()))"""))
+        value.get("now", int({call}))"""))
     assert not list(violations(checkout))
     result = checks.check(checkout, (CLOCK,), "paths")
     assert result["status"] == "failed"
@@ -85,3 +91,13 @@ def test_incomplete_evidence_holds(checkout, monkeypatch, fault):
     monkeypatch.setattr(checks, "_run", run)
     result = checks.check(checkout, (CLOCK,), "paths")
     assert result["status"] == "failed" and result["failures"]
+
+
+def test_harness_rejects_removed_body_comparisons(checkout):
+    source = checkout / DELIVERY / "preview/runner.py"
+    text = source.read_text()
+    changed = text.replace(" and valid == sample(False)", "").replace(" and invalid == sample(True)", "")
+    assert text != changed
+    source.write_text(changed)
+    result = checks.check(checkout, (DOWNLOAD,), "paths")
+    assert result["status"] == "failed" and result["failures"][0]["id"] == "release-downloads"
