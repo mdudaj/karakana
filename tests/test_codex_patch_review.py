@@ -1,4 +1,4 @@
-from karakana.codex.reviewer import render_patch_review, review_patch_text
+from karakana.codex.reviewer import review_patch_text
 
 
 def test_patch_review_safe_docs_diff_passes():
@@ -37,15 +37,19 @@ def test_patch_review_flags_viewflow_state():
     assert any(f.finding_type == "viewflow_process_state" for f in review.findings)
 
 
-def test_karakana_routine_review_guidance_preserves_protected_and_unscoped_gates():
-    docs = "diff --git a/README.md b/README.md\n+++ b/README.md\n@@\n+hello\n"
-    routine = review_patch_text(docs, project="karakana")
-    assert not routine.requires_human_review
-    assert "independent technical review" in " ".join(routine.recommended_next_actions)
-    assert review_patch_text(docs).requires_human_review
-    assert review_patch_text(docs, project="other").requires_human_review
-    sensitive = docs.replace("hello", "payment")
-    for diff, expected in ((docs, False), (sensitive, True)):
-        report = review_patch_text(diff, project="karakana")
-        assert report.to_dict()["requires_human_review"] is expected
-        assert render_patch_review(report, diff).split("## Human Review Required")[-1].strip() == str(expected)
+def test_delegated_pr_policy_does_not_relax_standalone_patch_review():
+    from karakana.codex.reviewer import render_patch_review
+
+    diffs = [
+        "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-old\n+new\n",
+        "diff --git a/karakana/models/router.py b/karakana/models/router.py\n"
+        "--- a/karakana/models/router.py\n+++ b/karakana/models/router.py\n@@ -1 +1 @@\n-old\n+new\n",
+        "diff --git a/karakana/safety/github_writes.py b/karakana/safety/github_writes.py\n"
+        "deleted file mode 100644\n--- a/karakana/safety/github_writes.py\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n",
+        "diff --git a/karakana/safety/patch.py b/archive.py\nsimilarity index 100%\n"
+        "rename from karakana/safety/patch.py\nrename to archive.py\n",
+    ]
+    for diff in diffs:
+        report = review_patch_text(diff, project="karakana", skillpack="karakana")
+        assert report.to_dict()["requires_human_review"] is True
+        assert render_patch_review(report, diff).endswith("## Human Review Required\n\nTrue\n")
