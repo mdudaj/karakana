@@ -47,6 +47,7 @@ karakana harness explain
 karakana harness check --map repository.json
 karakana harness maintain
 karakana harness quality --map repository.json
+karakana harness doctor --static
 ```
 
 Safe default behavior: Map checks are static. Development checks run tests. Diagnosis creates local evidence.
@@ -724,6 +725,7 @@ karakana handoff refresh
 karakana handoff show
 karakana harness check
 karakana harness diagnose
+karakana harness doctor
 karakana harness explain
 karakana harness maintain
 karakana harness quality

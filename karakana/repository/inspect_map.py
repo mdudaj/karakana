@@ -45,3 +45,25 @@ def quality(manifest: str = typer.Option("repository.json", "--map"),
             typer.echo(f"{f['id']}  {f['location']}  {f['reason']}\nRepair  {f['repair']}\nRerun   {f['rerun']}")
     if result["failures"]:
         raise typer.Exit(1)
+
+
+def doctor(manifest: str = typer.Option("repository.json", "--map"),
+           guide: str = typer.Option("AGENTS.md", "--guide"),
+           architecture: str = typer.Option("ARCHITECTURE.md", "--architecture"),
+           static: bool = typer.Option(False, "--static", help="Check mapped inputs only."),
+           evidence: str | None = typer.Option(None, "--evidence", help="Reviewed qualification report."),
+           as_json: bool = typer.Option(False, "--json")):
+    """Check onboarding readiness without executing project commands or granting authority."""
+    from .qualification import doctor as assess
+
+    result = assess(Path.cwd(), manifest, guide=guide, architecture=architecture, static=static, evidence=evidence)
+    if as_json:
+        typer.echo(json.dumps(result, sort_keys=True))
+    else:
+        typer.echo(f"Onboarding  {result['status']}  ·  {result['verification']}")
+        if "candidate" in result:
+            typer.echo(f"Candidate  {result['candidate']}\nTests  {result['tests']}\nOutcomes  {result['outcomes']}")
+        for f in result["failures"]:
+            typer.echo(f"{f['id']}  {f['location']}  {f['reason']}\nRepair  {f['repair']}\nRerun   {f['rerun']}")
+    if result["failures"]:
+        raise typer.Exit(1)

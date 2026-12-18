@@ -72,3 +72,28 @@ karakana harness quality --baseline docs/delivery/quality.json
 ```
 
 A match covers one exact file digest, path, import, line and owning layer. Any edit to that file forces reassessment. Only clean and exact known-debt reports exit successfully. Expired, duplicated, unmatched or malformed entries, changed scope or policy, new violations and broken records fail. After a repair, verify the behavior and remove the obsolete entry in the same reviewed change. Never regenerate the baseline automatically. The strict check, maintenance command and existing CI gates continue to report every violation. Karakana CI runs both the strict gate and the reviewed register comparison on each PR.
+
+## H14 · Qualify onboarding without conversation history
+
+Use a stable checkout and a trusted Karakana installation with the content extra. Start with the entry guide. A project with its own layout can pass indexed paths using `--guide` and `--architecture`. For an adopted pilot, add `--map karakana-adoption/repository.json` on both calls.
+
+```sh
+karakana harness doctor --static --json
+karakana harness doctor --evidence evidence.json --json
+```
+
+1. Static discovery requires the strict map, ownership, entry guide, architecture record and checks. It returns `static-only`, a candidate digest and an `evidence_template` object. Save the nested object as a private report in the project root. The digest covers the selected guide and architecture paths and the exact bytes and names of the map, component policies, records, mapped Python files and declared tests. Include any other critical inputs in the reviewed scope and use the full repository revision for delivery.
+2. Let a fresh agent work from the project records alone in a disposable checkout. The trusted host runs the relevant tests and independently exercises the change, denial without unintended effects and recovery. Confirm the candidate again after tests. If inputs change, collect fresh observations.
+3. The host authenticates the author and a distinct independent reviewer and records their identities in `author` and `reviewer`. Keep the complete `tests` list. For each outcome in `outcomes`, supply `status` of `passed` only after verification, a repository-relative `artifact` file and its lowercase SHA-256 in `sha256`. The review must have separate content from test output. Keep artifacts outside mapped inputs and out of Git.
+4. The evidence check verifies the recorded file digests and report structure. Missing, changed or failed evidence holds. A plain doctor invocation also holds without a report. Only explicit static discovery can succeed without one. A result of `evidence-complete` does not authenticate the observer, interpret arbitrary logs, execute project code or authorize delivery. Reject untrusted reports. Preserve independent review, CI and mode-specific checks.
+
+### Disposable qualification on 18 December 2026
+
+[The fixture](../../tests/onboarding_fixture.py) prepares a new parcel project and an existing reservation project with its own layout. A fresh agent received only the directories, CLI location and instructions to follow their entry guides. Both seeded dependencies failed before repair. The agent removed the unused helpers, changed validation, extended tests, updated records and requested review. Both project maps and import policies remained byte-identical. The lead independently inspected the diffs and ran the project tests and separate public API probes.
+
+| Project and candidate | Requested capability | Observation |
+| --- | --- | --- |
+| Parcel · `5a946d84f8e9e2b2d5a038fe6df540d51b919c5ca3239602330c06c2d8fae963` | Accept 1–12 ASCII alphanumeric characters. Keep the service independent of storage. | 4 tests, 6 accepted, 12 denied without mutation and 6 retries with one effect. |
+| Desk · `fe693ccca43bcb1962eaf39615fdd05355fa67f603c2cdb4b40f15d19ed5d51f` | Accept 2–6 ASCII digits, preserve leading zeros and remove the undeclared OS import. | 3 tests, 7 accepted, 12 denied without mutation and 7 retries with one effect. |
+
+Both reports reached `evidence-complete`. These exercises qualify two local Python layouts. The [regression suite](../../tests/test_repository_qualification.py) repeats fixture recovery and report invalidation checks. Real project selection, its verification adapter, production access and deployment remain outside this group.
