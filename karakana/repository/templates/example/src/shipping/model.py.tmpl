@@ -1,0 +1,4 @@
+def parcel_id(value):
+    if not isinstance(value, str) or not value.isascii() or not value.isalnum():
+        raise ValueError("Expected an ASCII alphanumeric parcel ID")
+    return value

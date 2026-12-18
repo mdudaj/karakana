@@ -1,0 +1,5 @@
+# Parcel desk architecture
+
+The [shipping component](docs/shipping.md) owns a parcel's dispatch state. The API validates input, calls the service and supplies a storage adapter. The service accepts the storage operation as a parameter. It cannot depend on the adapter. [Component policy](docs/component.json) defines the allowed imports.
+
+Decision D1 · Example only. Injecting the write operation lets us test a replay without a real carrier. Direct adapter access would be shorter but would couple business rules to storage. The adapter uses a set so a repeated identifier has one effect. Process restart durability is outside this example.

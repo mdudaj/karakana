@@ -1,0 +1,39 @@
+{
+  "id": "shipping",
+  "owner": "Fulfilment team",
+  "record": "docs/shipping.md",
+  "tests": [
+    "tests/test_shipping.py"
+  ],
+  "modules": {
+    "shipping/model.py": "domain",
+    "shipping/service.py": "service",
+    "shipping/api.py": "api",
+    "shipping/store.py": "adapter",
+    "shipping/__init__.py": "domain"
+  },
+  "public": [
+    "shipping/api.py"
+  ],
+  "allow": {
+    "domain": [],
+    "service": [
+      "domain"
+    ],
+    "adapter": [
+      "domain"
+    ],
+    "api": [
+      "domain",
+      "service",
+      "adapter"
+    ]
+  },
+  "external": {
+    "domain": [],
+    "service": [],
+    "adapter": [],
+    "api": []
+  },
+  "uses": []
+}

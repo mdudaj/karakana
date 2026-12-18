@@ -1,0 +1,30 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from shipping.api import submit
+
+
+class Dispatch(unittest.TestCase):
+    def test_first(self):
+        records = set()
+        self.assertTrue(submit("P73", records))
+        self.assertEqual(records, {"P73"})
+
+    def test_reject(self):
+        for raw in [None, "", 42, " bad ", "!"]:
+            records = set()
+            with self.assertRaises(ValueError):
+                submit(raw, records)
+            self.assertFalse(records)
+
+    def test_retry(self):
+        records = set()
+        submit("P73", records)
+        self.assertFalse(submit("P73", records))
+        self.assertEqual(records, {"P73"})
+
+
+if __name__ == "__main__":
+    unittest.main()

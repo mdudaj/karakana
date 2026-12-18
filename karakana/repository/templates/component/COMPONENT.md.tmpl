@@ -1,0 +1,37 @@
+# {{component_name}}
+
+ID {{component_id}} · Owner {{team}} · Revision {{revision}} · Applies to {{release}}
+
+## Purpose and ownership
+
+{{user}} can {{outcome}}. This component owns {{state_and_decisions}} under {{source_root}}. It delegates {{external_responsibilities}} to {{providers}}. Excluded work {{non_goals}}.
+
+## Public contract
+
+| Entry and consumer | Canonical schema and version | Validation and authorization | Result and errors | Compatibility |
+| --- | --- | --- | --- | --- |
+| {{entry}} | {{contract_path}} | {{parser_and_policy}} | {{observable_semantics}} | {{version_strategy}} |
+
+## Dependencies
+
+An arrow means the caller imports the dependency. The machine-readable policy is {{policy_path}}. The governing decision is {{decision_path}}.
+
+| Rule | Allowed path | Forbidden path | Why | Repair | Counterexample test |
+| --- | --- | --- | --- | --- | --- |
+| {{id}} | {{example}} | {{counterexample}} | {{risk}} | {{correction}} | {{test}} |
+
+## Journeys and verification
+
+| Criterion and source | Starting state | Action | Observable outcome | Independent check | Verified revision or open gap |
+| --- | --- | --- | --- | --- | --- |
+| {{success_id}} | {{state}} | {{action}} | {{result}} | {{test}} | {{evidence}} |
+| {{denial_id}} | {{invalid_or_unauthorized}} | {{attempt}} | {{failure_and_no_effect}} | {{test}} | {{evidence}} |
+| {{recovery_id}} | {{interruption}} | {{retry_or_restore}} | {{consistent_state}} | {{test}} | {{evidence}} |
+
+## Operation
+
+Local setup {{setup}}. Exercise {{command}}. Verify {{checks}}. Observe {{signal_and_threshold}}. Protect {{sensitive_fields}} using {{redaction_and_retention}}. Stop or roll back with {{procedure}}. Confirm recovery using {{readback}}. Escalate to {{owner}} if {{condition}}.
+
+## Change impact
+
+Downstream consumers {{consumers}}. Concurrent resource conflicts {{shared_writes}}. Update {{governing_records}} and regenerate {{derived_outputs}}. Known exceptions {{debt_source}}.
