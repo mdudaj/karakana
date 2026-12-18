@@ -50,3 +50,13 @@ Each Python file in the source directory has one owner and one layer. In the [de
 In Karakana, entry points compose controllers and adapters. Existing controller and preview interactions remain explicit. The journal persists evidence without importing controllers or commands. Use `karakana harness explain karakana/campaigns/delivery/journal.py --map repository.json` for permitted imports and regression tests. The development check also reads the root map when present. CI explicitly requires it. Preserve the separate decision rules and the full behavioral suite.
 
 Checks inspect explicit Python import statements, including function-local imports, without executing the target or its tests. They cannot resolve runtime loading, re-exports, names bound to attributes or side effects. The import root and dependencies outside it require review. A failure names the affected path and repair. Restore missing ownership, move the caller or inject a permitted interface, rerun the check, then run the component tests.
+
+## H12 · Keep knowledge current
+
+Use [the repository guide](../index.md) for the authoritative records and [the command reference](../command-reference.md) for the registered CLI. Run `karakana harness maintain --map repository.json` at the project root to get a read-only repair list. The mapped check and maintenance command share the same gate. The development commands also apply it to Karakana's checked-in map.
+
+Index every Markdown file under `document_root` once through the project records or a component contract. Include other required UTF-8 records explicitly. The gate checks record presence, unfinished template fields, conflicting component identities and owners in template metadata, Markdown links and images to local files, simple heading fragments and explicit lowercase anchor IDs. Code examples and remote URLs are outside link validation. Resolve conflicting facts with the owner before changing the policy. Review prose and source authority independently.
+
+Karakana declares its generated path in `karakana_reference`. Add or update top-level descriptions in `karakana/docs/command_reference.py`, run `python -m karakana docs command-reference --write` in the trusted checkout, then rerun maintenance. Even a freshly rendered file fails if its description inventory differs from the CLI. The renderer lists registered command paths recursively. Review argument examples against help when behavior changes.
+
+The Python profile treats `from json import tool` as a dependency on `json` because the imported name could be an attribute. An explicit `import json.tool` requires that exact external entry. Local submodules present in the map take precedence over the attribute interpretation.

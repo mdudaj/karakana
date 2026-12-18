@@ -4,6 +4,7 @@ This repository uses Karakana.
 
 ## Repository Entry Points
 
+Use the [repository guide](docs/index.md) to find authoritative records and verification commands.
 Start with [the architecture map](ARCHITECTURE.md) for module boundaries.
 Before changing delivery code run `karakana harness explain PATH` from the
 repository root to find relevant rules, examples and focused checks. Run

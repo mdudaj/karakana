@@ -54,7 +54,8 @@ def test_cross_component_requires_permission_and_public_entry(parcel):
     (other / "api.py").touch()
     (other / "private.py").touch()
     config = json.loads(Path("docs/component.json").read_text())
-    outbox = dict(config, id="outbox", modules={"outbox/api.py": "api", "outbox/private.py": "domain"},
+    Path("docs/outbox.md").write_text("# Outbox")
+    outbox = dict(config, id="outbox", record="docs/outbox.md", modules={"outbox/api.py": "api", "outbox/private.py": "domain"},
                   public=["outbox/api.py"])
     Path("docs/outbox.json").write_text(json.dumps(outbox))
     mapping = json.loads(Path("repository.json").read_text())

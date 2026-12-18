@@ -110,8 +110,12 @@ def check(path: Path | None = typer.Argument(None, help="Repository-relative fil
 
 
 @app.command()
-def maintain(as_json: bool = typer.Option(False, "--json")):
+def maintain(as_json: bool = typer.Option(False, "--json"),
+             manifest: str | None = typer.Option(None, "--map", help="Inspect a project map from its root.")):
     """Find drift in local engineering guidance and checks. Propose repairs without editing."""
+    if manifest is not None:
+        from ..repository.inspect_map import inspect_map
+        return inspect_map(manifest, as_json)
     from typer.main import get_command
     from .maintenance import scan
 

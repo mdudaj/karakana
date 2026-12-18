@@ -21,6 +21,6 @@ def inspect_map(manifest, as_json, focus=None):
                 typer.echo(f"{key}  {value}")
     else:
         typer.echo(f"{result['project']}  {result['components']} components  {result['modules']} modules  "
-                   "static checks passed. Run behavioral tests separately.")
+                   f"{result['records']} records  static checks passed. Run behavioral tests separately.")
     if result["failures"]:
         raise typer.Exit(1)

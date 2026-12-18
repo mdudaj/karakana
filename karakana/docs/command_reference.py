@@ -4,6 +4,14 @@ from __future__ import annotations
 
 
 COMMAND_GROUPS = {
+    "project": ("Prepare repository records.", "karakana project init parcel --example\nkarakana project adopt --help", "Preview proposed files.", "--write creates new files", "karakana project init parcel --example"),
+    "component": ("Prepare an owned component contract.", "karakana component init shipping --owner Fulfilment", "Preview the contract and policy.", "--write creates new files", "karakana component init --help"),
+    "harness": ("Inspect rules, enforce maps and diagnose delivery behavior.", "karakana harness explain\nkarakana harness check --map repository.json\nkarakana harness maintain", "Map checks are static. Development checks run tests. Diagnosis creates local evidence.", "--map selects a repository, --changed selects development checks", "karakana harness maintain --map repository.json"),
+    "delivery": ("Assess readiness and run authorized delivery stages.", "karakana delivery readiness --help\nkarakana delivery run --help", "Help is read-only. Execution can write state, publish or merge within granted authority.", "Inspect the selected stage and its required approvals", "karakana delivery --help"),
+    "dogfood": ("Exercise Karakana on local projects.", "karakana dogfood checklist\nkarakana dogfood list", "A checklist creates local artifacts.", "Inspect the chosen operation before running", "karakana dogfood --help"),
+    "eval": ("Run deterministic evaluations.", "karakana eval list\nkarakana eval run", "Runs produce local reports.", "run", "karakana eval list"),
+    "okf": ("Check and navigate knowledge concepts.", "karakana okf validate\nkarakana okf context --help", "Validation reads local concepts.", "Review proposal options separately", "karakana okf validate"),
+    "plan": ("Compose a planning prompt.", "karakana plan --help", "No model call.", "See help for output options", "karakana plan --help"),
     "version": ("Show package and runtime version metadata.", "karakana version", "Read-only.", "None", "karakana version"),
     "doctor": ("Run local health checks.", "karakana doctor", "Read-only plus local artifacts.", "None", "karakana doctor"),
     "capacity": ("Check local headroom before costly work.", "karakana capacity check\nkarakana capacity check --json", "Measures resources and removes a small write probe in each storage directory.", "--temp-dir and minimum MiB options match the planned workload.", "karakana capacity check"),
@@ -57,4 +65,31 @@ def render_command_reference() -> str:
                 "",
             ]
         )
+    lines.extend(["## Registered commands", "", "Use `--help` on any command for its current arguments.", "",
+                  "```text", *command_paths(registered()), "```", ""])
     return "\n".join(lines)
+
+
+def registered():
+    from typer.main import get_command
+    from karakana.cli import app
+
+    return get_command(app).commands
+
+
+def command_paths(commands, prefix="karakana"):
+    for key, command in sorted(commands.items()):
+        path = f"{prefix} {key}"
+        children = getattr(command, "commands", {})
+        if children:
+            yield from command_paths(children, path)
+        else:
+            yield path
+
+
+def reference_errors(path):
+    differences = sorted(registered().keys() ^ COMMAND_GROUPS.keys())
+    if differences:
+        yield f"Command descriptions disagree with the registered CLI for {differences}."
+    if path.read_bytes() != render_command_reference().encode("utf-8"):
+        yield "The rendered command reference is stale."

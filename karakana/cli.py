@@ -459,10 +459,10 @@ def docs_command_reference(write: bool = typer.Option(False, "--write", help="Wr
 
 @docs_app.command("check")
 def docs_check() -> None:
-    """Check that required documentation files exist."""
+    """Check required files and compare generated commands with the CLI."""
     repo_root = Path.cwd()
     missing, warnings = check_docs(repo_root)
-    status = "passed" if not missing else "warning"
+    status = "warning" if warnings else "passed"
     typer.echo(f"Docs check: {status}")
     for warning in warnings:
         typer.echo(f"warning: {warning}")

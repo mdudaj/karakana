@@ -43,6 +43,10 @@ def scan(root: Path, commands):
                    "Restore the local source or run python -m karakana harness maintain from its root.")
     if not findings:
         documents(root, commands, report)
+        if (root / "repository.json").exists() or (root / "repository.json").is_symlink():
+            from ...repository.audit import audit
+            for f in audit(root, "repository.json")["failures"]:
+                report(f["id"], f["path"], f["reason"], f["repair"], f["line"])
         enforcement(root, report)
         if all(local_file(root, rules.DELIVERY + name) for name in rules.READINESS):
             for where, reason in violations(root):

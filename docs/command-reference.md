@@ -1,5 +1,156 @@
 # Karakana Command Reference
 
+## project
+
+Purpose: Prepare repository records.
+
+Common commands:
+```bash
+karakana project init parcel --example
+karakana project adopt --help
+```
+
+Safe default behavior: Preview proposed files.
+
+Write/execute flags: --write creates new files
+
+Example:
+```bash
+karakana project init parcel --example
+```
+
+## component
+
+Purpose: Prepare an owned component contract.
+
+Common commands:
+```bash
+karakana component init shipping --owner Fulfilment
+```
+
+Safe default behavior: Preview the contract and policy.
+
+Write/execute flags: --write creates new files
+
+Example:
+```bash
+karakana component init --help
+```
+
+## harness
+
+Purpose: Inspect rules, enforce maps and diagnose delivery behavior.
+
+Common commands:
+```bash
+karakana harness explain
+karakana harness check --map repository.json
+karakana harness maintain
+```
+
+Safe default behavior: Map checks are static. Development checks run tests. Diagnosis creates local evidence.
+
+Write/execute flags: --map selects a repository, --changed selects development checks
+
+Example:
+```bash
+karakana harness maintain --map repository.json
+```
+
+## delivery
+
+Purpose: Assess readiness and run authorized delivery stages.
+
+Common commands:
+```bash
+karakana delivery readiness --help
+karakana delivery run --help
+```
+
+Safe default behavior: Help is read-only. Execution can write state, publish or merge within granted authority.
+
+Write/execute flags: Inspect the selected stage and its required approvals
+
+Example:
+```bash
+karakana delivery --help
+```
+
+## dogfood
+
+Purpose: Exercise Karakana on local projects.
+
+Common commands:
+```bash
+karakana dogfood checklist
+karakana dogfood list
+```
+
+Safe default behavior: A checklist creates local artifacts.
+
+Write/execute flags: Inspect the chosen operation before running
+
+Example:
+```bash
+karakana dogfood --help
+```
+
+## eval
+
+Purpose: Run deterministic evaluations.
+
+Common commands:
+```bash
+karakana eval list
+karakana eval run
+```
+
+Safe default behavior: Runs produce local reports.
+
+Write/execute flags: run
+
+Example:
+```bash
+karakana eval list
+```
+
+## okf
+
+Purpose: Check and navigate knowledge concepts.
+
+Common commands:
+```bash
+karakana okf validate
+karakana okf context --help
+```
+
+Safe default behavior: Validation reads local concepts.
+
+Write/execute flags: Review proposal options separately
+
+Example:
+```bash
+karakana okf validate
+```
+
+## plan
+
+Purpose: Compose a planning prompt.
+
+Common commands:
+```bash
+karakana plan --help
+```
+
+Safe default behavior: No model call.
+
+Write/execute flags: See help for output options
+
+Example:
+```bash
+karakana plan --help
+```
+
 ## version
 
 Purpose: Show package and runtime version metadata.
@@ -468,4 +619,201 @@ Write/execute flags: --write for command reference; content commands --output se
 Example:
 ```bash
 karakana docs content prepare --request docs/skills/engineering-artifact-catalogue/content-checks/prepare-example.json --format json
+```
+
+## Registered commands
+
+Use `--help` on any command for its current arguments.
+
+```text
+karakana action extract
+karakana action latest
+karakana action list
+karakana action publish
+karakana action show
+karakana campaign approve
+karakana campaign assign-reviewer
+karakana campaign attention
+karakana campaign cancel
+karakana campaign complete
+karakana campaign issue
+karakana campaign notices
+karakana campaign pause
+karakana campaign plan
+karakana campaign preflight
+karakana campaign resolve-attention
+karakana campaign resume
+karakana campaign simulate
+karakana campaign start
+karakana campaign status
+karakana capacity check
+karakana codex capture-diff
+karakana codex capture-tests
+karakana codex execute
+karakana codex handoff
+karakana codex review-patch
+karakana codex run
+karakana codex start
+karakana codex summarize-patch
+karakana component init
+karakana config paths
+karakana config show
+karakana config validate
+karakana copilot start
+karakana crosslink apply
+karakana crosslink list
+karakana crosslink propose
+karakana crosslink review
+karakana crosslink scan
+karakana crosslink show
+karakana delivery explain
+karakana delivery integrate
+karakana delivery pr
+karakana delivery preview
+karakana delivery proposal active
+karakana delivery proposal create
+karakana delivery proposal publish
+karakana delivery proposal reject
+karakana delivery proposal rollback
+karakana delivery proposal show
+karakana delivery readiness
+karakana delivery recovery begin
+karakana delivery recovery claim
+karakana delivery recovery control
+karakana delivery recovery finish
+karakana delivery recovery history
+karakana delivery recovery observe
+karakana delivery recovery reconcile
+karakana delivery recovery resume
+karakana delivery recovery start
+karakana delivery recovery wait
+karakana delivery release
+karakana delivery replay
+karakana delivery review claim
+karakana delivery review submit
+karakana delivery run
+karakana docs check
+karakana docs command-reference
+karakana docs content check
+karakana docs content prepare
+karakana docs content verify
+karakana doctor
+karakana dogfood analyze
+karakana dogfood backlog
+karakana dogfood checklist
+karakana dogfood latest
+karakana dogfood list
+karakana dogfood report
+karakana dogfood requirements
+karakana dogfood run
+karakana dogfood show
+karakana eval latest
+karakana eval list
+karakana eval report
+karakana eval run
+karakana eval show
+karakana github ci-failure
+karakana github issue-triage
+karakana github pr-review
+karakana handoff create
+karakana handoff doctor
+karakana handoff list
+karakana handoff load
+karakana handoff refresh
+karakana handoff show
+karakana harness check
+karakana harness diagnose
+karakana harness explain
+karakana harness maintain
+karakana harness trace
+karakana improve apply
+karakana improve latest
+karakana improve list
+karakana improve propose
+karakana improve publish
+karakana improve show
+karakana ingest action
+karakana ingest apply
+karakana ingest file
+karakana ingest list
+karakana ingest note
+karakana ingest patch-review
+karakana ingest proposal
+karakana ingest review
+karakana ingest scan
+karakana ingest show
+karakana ingest trace
+karakana memory list-projects
+karakana memory show
+karakana memory validate
+karakana milestone next
+karakana model check
+karakana model complete
+karakana model config
+karakana model list
+karakana model review
+karakana model route
+karakana okf context
+karakana okf propose
+karakana okf scan-promotions
+karakana okf validate
+karakana patch apply
+karakana patch attach-test
+karakana patch branch
+karakana patch commit
+karakana patch gate
+karakana patch status
+karakana patch summary
+karakana plan
+karakana project adopt
+karakana project init
+karakana protocol artifacts
+karakana protocol attach
+karakana protocol check
+karakana protocol classify
+karakana protocol list
+karakana protocol missing
+karakana protocol show
+karakana protocol start
+karakana protocol template
+karakana protocol validate
+karakana protocol validate-all
+karakana release check
+karakana release checklist
+karakana release notes
+karakana requirements issues
+karakana requirements latest
+karakana requirements list
+karakana requirements prd
+karakana requirements publish
+karakana requirements ready
+karakana requirements show
+karakana requirements stories
+karakana skill index
+karakana skill list
+karakana skill show
+karakana skill validate
+karakana skill validate-all
+karakana skillpack activate
+karakana skillpack current
+karakana skillpack list
+karakana skillpack show
+karakana skillpack summary
+karakana skillpack validate
+karakana skillpack validate-all
+karakana trace latest
+karakana trace list
+karakana trace show
+karakana trace summary
+karakana version
+karakana workspace activate
+karakana workspace current
+karakana workspace handoff
+karakana workspace list
+karakana workspace plan
+karakana workspace show
+karakana workspace status
+karakana workspace summary
+karakana workspace validate
+karakana workspace validate-all
 ```

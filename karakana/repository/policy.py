@@ -81,7 +81,7 @@ class Policy:
 
 
 def load(root, manifest):
-    project = read(root, manifest, "version project source_root document_root records components", "package")
+    project = read(root, manifest, "version project source_root document_root records components", "package karakana_reference")
     require(type(project["version"]) is int and project["version"] == 1 and
             isinstance(project["project"], str) and project["project"].strip(), "Name a version 1 project")
     for key in ("records", "components"):
