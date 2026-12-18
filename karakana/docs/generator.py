@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from karakana.docs.command_reference import render_command_reference
+from karakana.docs.command_reference import reference_errors, render_command_reference
 
 REQUIRED_DOCS = [
     "README.md",
@@ -33,4 +33,7 @@ def check_docs(repo_root: Path) -> tuple[list[str], list[str]]:
     warnings: list[str] = []
     if missing:
         warnings.extend(f"Missing required doc: {path}" for path in missing)
+    reference = repo_root / "docs/command-reference.md"
+    if reference.is_file():
+        warnings.extend(reference_errors(reference))
     return missing, warnings

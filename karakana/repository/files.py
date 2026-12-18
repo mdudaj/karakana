@@ -30,7 +30,7 @@ def local(root, name):
     return path
 
 
-def inventory(directory, suffix):
+def inventory(directory, suffix, *, ignore_case=False):
     require(directory.is_dir(), "Select an existing directory for the protected scope")
 
     def fail(error):
@@ -42,7 +42,7 @@ def inventory(directory, suffix):
             path = Path(base) / item
             require(not path.is_symlink(), "Linked paths are unsupported within a protected root")
         for item in names:
-            if item.endswith(suffix):
+            if (item.lower() if ignore_case else item).endswith(suffix):
                 path = Path(base) / item
                 require(path.is_file(), "Expected a regular file in the protected root")
                 files.append(relative(path.relative_to(directory).as_posix()).as_posix())

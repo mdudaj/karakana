@@ -4,6 +4,14 @@ from __future__ import annotations
 
 
 COMMAND_GROUPS = {
+    "project": ("Prepare repository records.", "karakana project init parcel --example\nkarakana project adopt --help", "Preview proposed files.", "--write creates new files", "karakana project init parcel --example"),
+    "component": ("Prepare an owned component contract.", "karakana component init shipping --owner Fulfilment", "Preview the contract and policy.", "--write creates new files", "karakana component init --help"),
+    "harness": ("Inspect rules, enforce maps and diagnose delivery behavior.", "karakana harness explain\nkarakana harness check --map repository.json\nkarakana harness maintain", "Map checks are static. Development checks run tests. Diagnosis creates local evidence.", "--map selects a repository, --changed selects development checks", "karakana harness maintain --map repository.json"),
+    "delivery": ("Assess readiness and run authorized delivery stages.", "karakana delivery readiness --help\nkarakana delivery run --help", "Help is read-only. Execution can write state, publish or merge within granted authority.", "Inspect the selected stage and its required approvals", "karakana delivery --help"),
+    "dogfood": ("Exercise Karakana on local projects.", "karakana dogfood checklist\nkarakana dogfood list", "A checklist creates local artifacts.", "Inspect the chosen operation before running", "karakana dogfood --help"),
+    "eval": ("Run deterministic evaluations.", "karakana eval list\nkarakana eval run", "Runs produce local reports.", "run", "karakana eval list"),
+    "okf": ("Check and navigate knowledge concepts.", "karakana okf validate\nkarakana okf context --help", "Validation reads local concepts.", "Review proposal options separately", "karakana okf validate"),
+    "plan": ("Compose a planning prompt.", "karakana plan --help", "No model call.", "See help for output options", "karakana plan --help"),
     "version": ("Show package and runtime version metadata.", "karakana version", "Read-only.", "None", "karakana version"),
     "doctor": ("Run local health checks.", "karakana doctor", "Read-only plus local artifacts.", "None", "karakana doctor"),
     "capacity": ("Check local headroom before costly work.", "karakana capacity check\nkarakana capacity check --json", "Measures resources and removes a small write probe in each storage directory.", "--temp-dir and minimum MiB options match the planned workload.", "karakana capacity check"),
@@ -16,9 +24,9 @@ COMMAND_GROUPS = {
     "workspace": ("Coordinate read-only multi-project state.", "karakana workspace status\nkarakana workspace handoff --project nhrdm", "Read-only or artifact generation.", "None", "karakana workspace status"),
     "campaign": ("Check and supervise an approved backlog simulation.", "karakana campaign plan <manifest.json>\nkarakana campaign preflight <id>\nkarakana campaign start <id>\nkarakana campaign status <id>", "Local state and a transient user service with simulated workers.", "approve <id> --digest <sha256>", "karakana campaign start <id> --seconds 300"),
     "model": ("Inspect routing and controlled live model calls.", "karakana model route --task-type planning", "Dry-run unless --live is used.", "--live", "karakana model route --task-type planning"),
-    "github": ("Generate GitHub artifacts and explicit writes.", "karakana github issue-draft", "Dry-run/artifact generation by default.", "Explicit create/comment flags", "karakana github --help"),
+    "github": ("Generate GitHub artifacts and explicit writes.", "karakana github issue-triage --help", "Dry-run/artifact generation by default.", "Explicit create/comment flags", "karakana github --help"),
     "trace": ("Inspect local traces.", "karakana trace latest", "Read-only.", "None", "karakana trace latest"),
-    "improve": ("Generate reviewable improvement proposals.", "karakana improve from-trace <run-id>", "Proposal only by default.", "--write or publish flags where supported", "karakana improve --help"),
+    "improve": ("Generate reviewable improvement proposals.", "karakana improve propose --help", "Proposal only by default.", "--write or publish flags where supported", "karakana improve --help"),
     "action": ("Extract reviewable actions from model responses.", "karakana action extract --from-response <path>", "Artifact generation only.", "Publish flags are explicit", "karakana action list"),
     "codex": ("Generate Codex handoffs, capture diffs, review patches, or start Codex with visible Karakana context.", "karakana codex start --project karakana --skillpack karakana -- --model gpt-5.6-sol\nkarakana codex handoff <action-run-id>", "No Codex execution by default except explicit `codex start`; launcher prints and flushes handoff context before exec, injects session context as Codex's initial prompt for fresh interactive launches, and bootstraps a missing project .venv unless --no-bootstrap is used. If `karakana` is not on PATH and .venv is missing, use `python -m karakana codex start --project <project>` from the source checkout.", "--execute, --print-only, --no-create, --no-pause, --inline, --no-bootstrap, --no-inject-prompt", "karakana codex start --project karakana --skillpack karakana --print-only"),
     "copilot": ("Start GitHub Copilot CLI with visible Karakana handoff context.", "karakana copilot start --project karakana --skillpack karakana -- --model gpt-5.4", "Explicit launcher prints handoff context before exec; --print-only previews without launch.", "--print-only, --no-create, --no-pause", "karakana copilot start --project karakana --skillpack karakana --print-only"),
@@ -57,4 +65,44 @@ def render_command_reference() -> str:
                 "",
             ]
         )
+    lines.extend(["## Registered commands", "", "Use `--help` on any command for its current arguments.", "",
+                  "```text", *command_paths(registered()), "```", ""])
     return "\n".join(lines)
+
+
+def registered():
+    from typer.main import get_command
+    from karakana.cli import app
+
+    return get_command(app).commands
+
+
+def command_paths(commands, prefix="karakana"):
+    for key, command in sorted(commands.items()):
+        path = f"{prefix} {key}"
+        children = getattr(command, "commands", {})
+        if children:
+            yield from command_paths(children, path)
+        else:
+            yield path
+
+
+def reference_errors(path):
+    commands = registered()
+    differences = sorted(commands.keys() ^ COMMAND_GROUPS.keys())
+    if differences:
+        yield f"Command descriptions disagree with the registered CLI for {differences}."
+    for group, (_, examples, _, _, example) in COMMAND_GROUPS.items():
+        for line in [*examples.splitlines(), example]:
+            if not line.startswith("karakana "):
+                continue
+            choices = commands
+            for word in line.split()[1:]:
+                if not choices or word.startswith("-"):
+                    break
+                if word not in choices:
+                    yield f"Unknown command in {group} example {line}."
+                    break
+                choices = getattr(choices[word], "commands", {})
+    if path.read_bytes() != render_command_reference().encode("utf-8"):
+        yield "The rendered command reference is stale."

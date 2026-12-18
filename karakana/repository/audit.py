@@ -71,7 +71,9 @@ def audit(root, manifest, focus=None):
         if focus is not None:
             result.update(policy.describe(focus), rerun=rerun)
         else:
+            from .knowledge import knowledge
             boundaries(policy, report)
+            result["records"] = knowledge(policy, report)
     except (OSError, ValueError, RuntimeError, TypeError, OverflowError) as exc:
         report("MAP", manifest, str(exc), "Restore the referenced files and complete the version 1 map.")
     result["status"] = "failed" if failures else "passed"
