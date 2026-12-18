@@ -1,0 +1,3 @@
+# S1 · Record dispatch
+
+A clerk submits a parcel identifier. The system accepts a nonempty ASCII alphanumeric string. Whitespace, punctuation and nonstrings are rejected before storage. The first submission returns true. A repeat returns false and preserves one record. A retry after a lost response must leave the same state within the process. See [the acceptance tests](../tests/test_shipping.py).

@@ -1,0 +1,37 @@
+# Repository maps, component boundaries and onboarding
+
+An agent entering a new or established project needs to locate the authoritative requirement, allowed dependencies, working example and checks for a change without relying on the last conversation. At 1d89445 the eight engineering rules detect drift in selected records and enforce pure decisions. A disposable archive still passed all 268 engineering cases with a reverse import from the journal to the CLI and an unindexed spec containing a broken link. The rendered command reference matched its source yet omitted six registered command groups.
+
+## Scope and decisions
+
+On 18 December 2026 the owner accepted H10 through H14 before real onboarding, following the [repository guidance](https://openai.com/index/harness-engineering/) assessment and standalone templates. This is the named group in mdudaj/karakana targeting main under [the engineering process](../engineering-process.md). Use ordered task branches, one reviewed PR and pinned squash per milestone. Workstation tests use disposable layouts. GitHub runs the delivery PR checks. Reuse approval while scope is unchanged. No H15, production deployment, credentials, live model calls or modifications to other projects.
+
+A project keeps its own vocabulary, authoritative records and layout. Adapt the evaluated Markdown and version 1 JSON templates. Use static Python inspection for the first executable language profile. Treat all project data as input, never as executable instructions. Formation of a draft, a static pass, behavioral evidence and an authorization decision are separate facts. Existing mandatory checks and independent review stay in force.
+
+| Milestone and requirement | Design and acceptance |
+| --- | --- |
+| H10 · Project templates and adoption | Package new-project, adoption and component resources with Karakana. Preview by default. An explicit write creates new files without replacing existing files. Exercise clean installation, a runnable example and a second layout with preserved source hashes. |
+| H11 · Component rules | Discover ownership, allowed dependency directions, public boundaries and checks from protected paths. Verify illegal imports, hidden dependencies, missing ownership and valid counterparts. Start with the delivery package including journal independence. Report locations, repair and rerun. |
+| H12 · Repository knowledge | Verify indexed records and local references. Detect missing or stale generated documentation against the CLI surface. Provide compact navigation and versioned decisions, plans and evidence without duplicating native sources or private traces. |
+| H13 · Quality and maintenance | Report per-component status, known debt, regressions, ownership, expiry and remedies. Prevent new violations from inheriting historical permission. Keep audits read-only and repeatable. |
+| H14 · Qualification | Establish explicit onboarding readiness. Exercise a representative change, fault, repair and independent verification in fresh disposable projects. Require evidence for claims beyond static conformance. A fresh agent must be able to work from the repository alone. |
+
+For each stage run focused positive and negative cases, the prior and current engineering checks, regression tests, evaluations, installed-package verification and independent review. Confirm the merged tree before advancing. Preserve an auditable handoff. Revert a failing integration through a reviewed change, retaining any project-authored records. Keep earlier commands available throughout.
+
+## H10 · Prepare records
+
+Use the installed CLI from a trusted workstation. All three commands preview the proposed files by default. Add `--json` for the file list, proposed maps and next step. Repeat with `--write` to create the selected files. The examples below use separate scratch directories.
+
+```sh
+karakana project init clinic --name Clinic --owner "Intake team" --component intake
+karakana project init parcel --example --write
+(cd parcel && python3 -IB tests/test_shipping.py)
+karakana project adopt existing --name Clinic --owner "Intake team" --component intake --source-root lib --record guide.md --test tests/test_intake.py
+karakana component init outbox --root existing --owner "Integration team"
+```
+
+- A new project receives a short entry guide, architecture map, indexed specifications, design records, plans, debt, operations and a draft component. Replace double-braced fields, adjust the sample paths and add real tests before enforcement. The optional parcel example has its own identity, data and local tests.
+- Adoption inventories a bounded Python import root under an existing project. Repeat `--record` and `--test` with existing relative paths. Only the new `karakana-adoption/` directory receives files. Inspect the proposed entry-guide fragments and map each unclassified module to a reviewed layer. No existing import or test is automatically trusted. Keep existing CI in place.
+- Component creation puts a contract and policy in `docs/components/ID/`. Review their ownership, public entry points, tests and allowed imports before adding the policy path to the project's components list. Each component owns its state and decisions. Shared services enter through explicit interfaces.
+
+Use an empty destination for a new project and a single writer during generation. Linked paths and existing targets are refused. A write interrupted by filesystem failure can leave partial output. Inspect it against the preview before continuing. Retain any local edits. The CLI never executes a generated project or installs its dependencies.

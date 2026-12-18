@@ -1,0 +1,37 @@
+# {{project}} adoption record
+
+Revision {{revision}} · Existing baseline {{commit}} · Owner {{team}} · Pilot {{component}}
+
+## Preserve existing authority
+
+| Fact | Current authoritative path | Owner | Evidence inspected | Conflict or gap | Smallest proposed change |
+| --- | --- | --- | --- | --- | --- |
+| Product and acceptance | {{spec}} | {{owner}} | {{evidence}} | {{gap}} | {{delta}} |
+| Architecture and conventions | {{map}} | {{owner}} | {{evidence}} | {{gap}} | {{delta}} |
+| API, schema and permissions | {{authority}} | {{owner}} | {{evidence}} | {{gap}} | {{delta}} |
+| Build, test and CI | {{workflow}} | {{owner}} | {{evidence}} | {{gap}} | {{delta}} |
+| Delivery history, debt and operations | {{history}} | {{owner}} | {{evidence}} | {{gap}} | {{delta}} |
+
+## Existing behavior
+
+{{entry_to_outcome_walkthrough}}. Reproduce from a clean checkout with {{commands}}. Baseline result {{evidence_and_failures}}. Existing external effects and rollback boundaries {{limits}}. Unverified assumptions {{unknowns}}.
+
+## Adoption boundary
+
+The first protected source root is {{root}}. Its public interface is {{interface}}. Existing dependencies come from {{measured_graph}}. Differences outside this pilot remain {{reporting_policy}}. Preserve all existing mandatory checks.
+
+| Finding | Classification | Exact evidence | Owner | Expiry or review date | Removal check |
+| --- | --- | --- | --- | --- | --- |
+| {{id}} | {{pre_existing_or_new}} | {{file_and_rule}} | {{owner}} | {{date}} | {{check}} |
+
+## Move from observation to enforcement
+
+| Gate | Evidence | Observed result |
+| --- | --- | --- |
+| Existing checkout still builds and original tests run | {{baseline}} | {{result}} |
+| No source, existing rule or document overwritten by discovery | {{diff}} | {{result}} |
+| A new unauthorized dependency fails | {{negative_case}} | {{result}} |
+| A permitted change passes in the same pilot | {{positive_case}} | {{result}} |
+| Old exceptions stay exact, owned and time-limited | {{debt_check}} | {{result}} |
+
+Roll back the adoption changes with {{revert_path}}. Retain original checks and data. Expand the pilot only after {{readiness_evidence}}.

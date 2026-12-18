@@ -1,0 +1,8 @@
+from .model import parcel_id
+from .service import dispatch
+from .store import add_once
+
+
+def submit(raw, records):
+    parcel = parcel_id(raw)
+    return dispatch(parcel, lambda key: add_once(records, key))

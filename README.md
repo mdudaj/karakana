@@ -1,5 +1,7 @@
 # Karakana
 
+Prepare [new projects, existing repositories and component contracts](docs/delivery/2026-12-18-repository-governance.md).
+
 Karakana is a GitHub-native AI agent harness for managing multiple software, research, and infrastructure projects.
 
 The goal is to provide a disciplined technical workshop where durable memory, reusable skills, model routing, GitHub workflows, evaluations, and human review work together.

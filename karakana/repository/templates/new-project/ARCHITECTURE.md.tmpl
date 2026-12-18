@@ -1,0 +1,23 @@
+# {{project}} architecture
+
+Revision {{revision}} · {{date}} · Owner {{team}}
+
+{{system_purpose}}. The boundary ends at {{external_systems}}. Start a user journey at {{entry_path}} and follow {{call_path}} to {{observable_outcome}}.
+
+| Component | Source path | Public entry | Owns | Forbidden dependency | Owner and record |
+| --- | --- | --- | --- | --- | --- |
+| {{component}} | {{path}} | {{api}} | {{data_or_rule}} | {{edge}} | [{{team}}](docs/components/{{component}}/COMPONENT.md) |
+
+## Dependency rules
+
+An arrow means the caller may import its dependency. {{allowed_edges}}. External effects enter through {{ports}}. Only {{composition_root}} selects concrete implementations. Shared provider contracts live at {{contract_paths}}. See [design decisions](docs/design-docs/index.md).
+
+## Invariants
+
+| Stable ID | Boundary and reason | Good example | Rejected change | Executable check |
+| --- | --- | --- | --- | --- |
+| {{rule_id}} | {{invariant}} | {{example}} | {{counterexample}} | {{test_path}} |
+
+## State and failure
+
+{{data_owner_and_schema}}. When {{failure}} occurs, {{recovery_and_evidence}}. Cross-component migrations require {{compatibility_plan}}. Refer to [reliability](docs/RELIABILITY.md) and [security](docs/SECURITY.md).

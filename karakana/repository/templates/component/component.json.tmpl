@@ -1,0 +1,39 @@
+{
+  "id": "{{component}}",
+  "owner": "{{team}}",
+  "record": "docs/components/{{component}}/COMPONENT.md",
+  "tests": [
+    "tests/test_{{component}}.py"
+  ],
+  "modules": {
+    "{{component}}/model.py": "domain",
+    "{{component}}/service.py": "service",
+    "{{component}}/api.py": "api",
+    "{{component}}/store.py": "adapter",
+    "{{component}}/__init__.py": "domain"
+  },
+  "public": [
+    "{{component}}/api.py"
+  ],
+  "allow": {
+    "domain": [],
+    "service": [
+      "domain"
+    ],
+    "adapter": [
+      "domain"
+    ],
+    "api": [
+      "domain",
+      "service",
+      "adapter"
+    ]
+  },
+  "external": {
+    "domain": [],
+    "service": [],
+    "adapter": [],
+    "api": []
+  },
+  "uses": []
+}

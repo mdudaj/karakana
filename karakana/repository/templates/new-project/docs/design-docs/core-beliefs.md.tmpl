@@ -1,0 +1,7 @@
+# Engineering principles
+
+| Principle | Why it matters | Enforceable part | Judgment left to review |
+| --- | --- | --- | --- |
+| Validate untrusted input at entry | Invalid data must never trigger a write | Malformed-input test observes zero writes | Parser choice and error wording |
+| Keep effects at named adapters | Domain decisions can be replayed | Import rule and offline replay | Internal organization within the boundary |
+| Maintain a single editable source per fact | Duplicated decisions drift | Reference and regeneration checks | Whether the decision is still right |

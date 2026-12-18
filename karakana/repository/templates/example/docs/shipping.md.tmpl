@@ -1,0 +1,13 @@
+# Shipping · Worked example
+
+Owner Fulfilment team · Revision 1 · Synthetic demonstration only
+
+The [public API](../src/shipping/api.py) accepts a parcel ID and a caller-owned set. The [specification](dispatch.md) owns the behavior. The [dependency policy](component.json) owns the permitted imports.
+
+| Criterion | Observable outcome | Test in tests/test_shipping.py |
+| --- | --- | --- |
+| S1.1 | First call returns true and stores one parcel | test_first |
+| S1.2 | Invalid identifiers cannot write | test_reject |
+| S1.3 | A retry after losing the response returns false with one stored record | test_retry |
+
+The service takes a write function. Keep storage details in the adapter. Reproduce locally using the commands in [the entry guide](../AGENTS.md). Reset by discarding the set. Deployment, authentication, concurrency and durable storage are outside this demo.

@@ -1,0 +1,23 @@
+# Working in {{project}}
+
+{{user}} uses this project to {{outcome}}. Start with the [architecture map](ARCHITECTURE.md) and [product index](docs/product-specs/index.md). Read the component record for the files you intend to change.
+
+## Before editing
+
+- Find the controlling requirement, decision, public interface and independent test in [the project index](docs/index.md). Check scope against the current revision.
+- Resolve conflicts at the owning source. Generated files are derivatives. Report a missing decision with evidence and a recommended resolution.
+- Reuse approved scope. Branch from {{base}}. Keep credentials and private runtime evidence out of Git.
+
+## Local feedback
+
+| Task | Reviewed command | Success |
+| --- | --- | --- |
+| Setup | {{setup}} | {{environment_check}} |
+| Start a disposable instance | {{start}} | {{health_signal}} |
+| Verify the changed component | {{focused}} | {{acceptance_signal}} |
+| Check structure and documentation | {{structure}} | {{boundary_signal}} |
+| Run regression tests | {{regression}} | {{suite_signal}} |
+
+## Finish
+
+Follow [delivery and recovery](docs/PLANS.md). Update authoritative records and tests with the change. Obtain independent review on the current candidate and preserve mandatory checks. Resume pending work under the same authority. Escalate unresolved decisions, lost authority or unsafe effects with a specific next action. Report verified, merged and deployed states separately.
