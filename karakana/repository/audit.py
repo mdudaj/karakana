@@ -35,7 +35,8 @@ def boundaries(policy, report):
             tree = ast.parse(source, filename=path)
             edges = sorted(set(imports(tree, package, policy.modules)))
         except (ValueError, SyntaxError) as exc:
-            report("SOURCE", path, str(exc), "Repair the Python module.", getattr(exc, "lineno", None))
+            report("SOURCE", path, str(exc), "Repair the Python module.", getattr(exc, "lineno", None),
+                   component=c["id"])
             continue
         for line, target in edges:
             if target in policy.modules:

@@ -65,10 +65,14 @@ def knowledge(policy, report):
         if not text.strip() or re.search(r"\{\{[a-zA-Z0-9_]+\}\}", text):
             report("DRAFT", name, "Empty or unfinished record.", "Complete the draft fields and cite the evidence.")
         if name in components:
-            for key, value in re.findall(r"(?:^| · )(ID|Owner) ([^·\n]+)(?= · |$)", text, re.M):
-                if value.strip() != components[name][key.lower()]:
-                    report("CONFLICT", name, f"{key} disagrees with the component policy.",
-                           "Reconcile the contract and policy with the component owner.")
+            for line in text.splitlines():
+                if " · " not in line or not line.startswith(("ID ", "Owner ")):
+                    continue
+                for field in line.split(" · "):
+                    key, _, value = field.partition(" ")
+                    if key in ("ID", "Owner") and value.strip() != components[name][key.lower()]:
+                        report("CONFLICT", name, f"{key} disagrees with the component policy.",
+                               "Reconcile the contract and policy with the component owner.")
         for token in tokens:
             for child in token.children or []:
                 if child.type not in ("link_open", "image"):

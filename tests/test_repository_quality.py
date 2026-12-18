@@ -109,3 +109,26 @@ def test_quality_cli_reports_missing_input(legacy):
     result = CliRunner().invoke(app, ["quality", "--baseline", "absent.json", "--json"])
     assert result.exit_code == 1
     assert "BASELINE" in {f["id"] for f in json.loads(result.output)["failures"]}
+
+
+def test_local_and_shared_findings_have_distinct_scopes(tmp_path, monkeypatch):
+    generate(tmp_path, "init", True, name=None, owner=None, key=None, example=True)
+    monkeypatch.chdir(tmp_path)
+    mapping = json.loads(Path(MAP).read_text())
+    mapping["components"].append("docs/billing.json")
+    Path(MAP).write_text(json.dumps(mapping))
+    policy = json.loads(Path("docs/component.json").read_text())
+    policy.update(id="billing", record="docs/billing.md", owner="Billing", modules={"billing.py": "domain"},
+                  public=["billing.py"])
+    Path("docs/billing.json").write_text(json.dumps(policy))
+    Path("docs/billing.md").write_text("# Billing\n\nID billing · Owner Billing\n\nOwner changes require approval.")
+    Path("src/billing.py").write_text("amount = (")
+    local = quality(tmp_path, MAP)
+    assert [f["id"] for f in local["failures"]] == ["SOURCE"]
+    assert local["by_component"]["shipping"]["status"] == "clean"
+    assert local["by_component"]["billing"]["new"] == 1
+    Path("src/billing.py").write_text("amount = 0")
+    assert quality(tmp_path, MAP)["status"] == "clean"
+    Path("ARCHITECTURE.md").write_text("{{missing}}")
+    shared = quality(tmp_path, MAP)
+    assert all(row["new"] == 1 for row in shared["by_component"].values())
