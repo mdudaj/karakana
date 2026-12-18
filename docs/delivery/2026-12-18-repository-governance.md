@@ -60,3 +60,15 @@ Index every Markdown file (`.md` and `.markdown`, case insensitive) under `docum
 Karakana declares its generated path in `karakana_reference`. Add or update top-level descriptions in `karakana/docs/command_reference.py`, run `python -m karakana docs command-reference --write` in the trusted checkout, then rerun maintenance. Even a freshly rendered file fails if its description inventory differs from the CLI. The renderer lists registered command paths recursively. Review argument examples against help when behavior changes.
 
 The Python profile treats `from json import tool` as a dependency on `json` because the imported name could be an attribute. An explicit `import json.tool` requires that exact external entry. Local submodules present in the map take precedence over the attribute interpretation.
+
+## H13 · Measure regressions and retire debt
+
+Run `karakana harness quality --map repository.json --json` from the root. Each component lists its owner, modules, tests, blocking findings and known debt. Shared problems block every affected component. The report always marks behavior unverified. Use independent behavioral evidence to complete the [delivery plan](../engineering-process.md).
+
+For an existing project, review the original findings against the accepted revision. Use a separate version 1 register such as [Karakana's zero-debt baseline](quality.json). Set `policy` to the quality report's digest of the project map and component definitions. Each entry in `debt` requires the reported EDGE `fingerprint`, `owner`, `reason`, `remedy` and `expires` as YYYY-MM-DD. The expiry date is the first UTC day the entry blocks. Keep the register under independent review. An independently controlled copy of the reviewed register is required when evaluating an untrusted change.
+
+```sh
+karakana harness quality --baseline docs/delivery/quality.json
+```
+
+A match covers one exact file digest, path, import, line and owning layer. Any edit to that file forces reassessment. Only clean and exact known-debt reports exit successfully. Expired, duplicated, unmatched or malformed entries, changed scope or policy, new violations and broken records fail. After a repair, verify the behavior and remove the obsolete entry in the same reviewed change. Never regenerate the baseline automatically. The strict check, maintenance command and existing CI gates continue to report every violation. Karakana CI runs both the strict gate and the reviewed register comparison on each PR.

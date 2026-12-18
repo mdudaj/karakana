@@ -38,6 +38,8 @@ jobs:
           fi
       - name: Check the delivery component before behavioral tests
         run: python -m karakana harness check --map repository.json --json
+      - name: Check reviewed delivery scope and debt
+        run: python -m karakana harness quality --baseline docs/delivery/quality.json --json
       - name: Verify current engineering rules
         run: python -m karakana harness check --json
       - name: Validate skills
