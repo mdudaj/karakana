@@ -7,7 +7,7 @@ import subprocess
 
 import typer
 
-from ..repository.inspect_map import quality
+from ..repository.inspect_map import doctor, quality
 from .diagnostics.commands import diagnose, trace
 from .rules import select
 
@@ -15,6 +15,7 @@ app = typer.Typer(help="Inspect engineering rules, check for drift and diagnose 
 app.command("diagnose")(diagnose)
 app.command("trace")(trace)
 app.command("quality")(quality)
+app.command("doctor")(doctor)
 
 
 def _git(*args):

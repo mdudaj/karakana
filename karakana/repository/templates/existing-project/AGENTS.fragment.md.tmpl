@@ -1,3 +1,5 @@
 ## Changing {{component}}
 
 The current architecture map is [{{map_title}}]({{map_path}}). Start with the [component record]({{component_path}}) for its public API, owners and test commands. Follow [existing delivery policy]({{delivery_policy_path}}). The protected source root is {{source_root}}. Check the [adoption baseline]({{adoption_path}}) before interpreting historical violations. Keep existing checks and authority boundaries intact.
+
+With Karakana's content extra, inspect ownership using `karakana harness explain PATH --map karakana-adoption/repository.json` and check onboarding inputs using `karakana harness doctor --static --map karakana-adoption/repository.json`. Use `--guide` and `--architecture` for nonstandard indexed entry points. Keep the original tests and independent verification gates.

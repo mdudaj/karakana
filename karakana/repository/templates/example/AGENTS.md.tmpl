@@ -1,3 +1,7 @@
 # Parcel desk · Worked example
 
 The shipping desk records dispatch once per parcel. Read the [map](ARCHITECTURE.md), [contract](docs/dispatch.md) and [component](docs/shipping.md). Run `python3 -I tests/test_shipping.py` from this directory. This example uses only in-memory data.
+
+Use Karakana with the content extra from a trusted installation. Work from the project root. Inspect the relevant file with `karakana harness explain src/shipping/service.py --map repository.json`. Change the path to inspect another module. Run `karakana harness check --map repository.json` to find and repair boundary violations. Keep the service independent of storage. Keep tests and records aligned with the requirement.
+
+Before handoff, run `python3 -IB tests/test_shipping.py` and `karakana harness doctor --static`. Record a successful change, denial without a write and recovery after a lost response. Request independent verification on that candidate. The host supplies reviewed results to `karakana harness doctor --evidence FILE`. No deployment is authorized.
