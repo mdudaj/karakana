@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "project": "Karakana",
+  "source_root": "karakana/campaigns/delivery",
+  "package": "karakana.campaigns.delivery",
+  "document_root": "docs",
+  "records": [
+    "AGENTS.md",
+    "ARCHITECTURE.md"
+  ],
+  "components": [
+    "docs/delivery/component.json"
+  ]
+}

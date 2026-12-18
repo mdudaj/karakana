@@ -58,8 +58,14 @@ def selection(path, changed, base):
 def explain(path: Path | None = typer.Argument(None, help="Repository-relative file."),
             changed: bool = typer.Option(False, "--changed", help="Include committed and local changes."),
             base: str | None = typer.Option(None, "--base", help="Compare against this branch or commit. Default main."),
+            manifest: str | None = typer.Option(None, "--map", help="Inspect a project map from its root."),
             as_json: bool = typer.Option(False, "--json")):
     """Show applicable rules and focused tests. No checks are executed."""
+    if manifest is not None:
+        from ..repository.inspect_map import inspect_map
+        if changed or base is not None or path is None:
+            raise typer.BadParameter("Use a single file with --map for static project inspection.")
+        return inspect_map(manifest, as_json, path.as_posix())
     rules, scope = selection(path, changed, base)
     if as_json:
         typer.echo(json.dumps(dict(scope=scope, rules=[asdict(r) for r in rules]), sort_keys=True))
@@ -77,8 +83,14 @@ def explain(path: Path | None = typer.Argument(None, help="Repository-relative f
 def check(path: Path | None = typer.Argument(None, help="Repository-relative file."),
           changed: bool = typer.Option(False, "--changed", help="Include committed and local changes."),
           base: str | None = typer.Option(None, "--base", help="Compare against this branch or commit. Default main."),
+          manifest: str | None = typer.Option(None, "--map", help="Inspect a project map from its root."),
           as_json: bool = typer.Option(False, "--json")):
     """Check engineering rules in the current Karakana development checkout."""
+    if manifest is not None:
+        from ..repository.inspect_map import inspect_map
+        if changed or base is not None or path is not None:
+            raise typer.BadParameter("Use only --map for static project inspection.")
+        return inspect_map(manifest, as_json)
     from .checks import check as run_checks
 
     rules, scope = selection(path, changed, base)

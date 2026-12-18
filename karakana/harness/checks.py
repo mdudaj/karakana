@@ -65,6 +65,9 @@ def check(root, rules, scope):
     if CLOCK in rules:
         for location, reason in violations(root):
             fail(CLOCK, location, reason)
+    if (root / "repository.json").exists() or (root / "repository.json").is_symlink():
+        from ..repository.audit import audit
+        failures.extend(audit(root, "repository.json")["failures"])
     counts = {}
     incomplete = set()
     # Avoid importing a candidate with an already invalid decision boundary.

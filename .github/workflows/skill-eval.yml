@@ -36,6 +36,8 @@ jobs:
           else
             python -m karakana.harness.commands check --json
           fi
+      - name: Check the delivery component before behavioral tests
+        run: python -m karakana harness check --map repository.json --json
       - name: Verify current engineering rules
         run: python -m karakana harness check --json
       - name: Validate skills

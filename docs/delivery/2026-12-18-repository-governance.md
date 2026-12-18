@@ -35,3 +35,18 @@ karakana component init outbox --root existing --owner "Integration team"
 - Component creation puts a contract and policy in `docs/components/ID/`. Review their ownership, public entry points, tests and allowed imports before adding the policy path to the project's components list. Each component owns its state and decisions. Shared services enter through explicit interfaces.
 
 Use an empty destination for a new project and a single writer during generation. Linked paths and existing targets are refused. A write interrupted by filesystem failure can leave partial output. Inspect it against the preview before continuing. Retain any local edits. The CLI never executes a generated project or installs its dependencies.
+
+## H11 · Enforce component boundaries
+
+From a project root, use a trusted installation to inspect a repository-relative map. The parcel example and this checkout use `repository.json`. Adopted projects can use `karakana-adoption/repository.json` after completing the draft. Paths in both JSON files are relative to the project root except module paths and public entries, which start at `source_root`.
+
+```sh
+karakana harness explain src/shipping/service.py --map repository.json
+karakana harness check --map repository.json --json
+```
+
+Each Python file in the source directory has one owner and one layer. In the [delivery policy](component.json), `allow` maps a caller to permitted layers within that component, including any permitted same-layer calls. `external` lists exact import modules per layer. A component in `uses` exposes only its listed public modules. Declare a dotted `package` on the project when the directory is itself a package. Keep tests and the governing record accessible. Complete the contract before requesting approval for a new edge.
+
+In Karakana, entry points compose controllers and adapters. Existing controller and preview interactions remain explicit. The journal persists evidence without importing controllers or commands. Use `karakana harness explain karakana/campaigns/delivery/journal.py --map repository.json` for permitted imports and regression tests. The development check also reads the root map when present. CI explicitly requires it. Preserve the separate decision rules and the full behavioral suite.
+
+Checks inspect explicit Python import statements, including function-local imports, without executing the target or its tests. They cannot resolve runtime loading, re-exports, names bound to attributes or side effects. The import root and dependencies outside it require review. A failure names the affected path and repair. Restore missing ownership, move the caller or inject a permitted interface, rerun the check, then run the component tests.
