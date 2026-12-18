@@ -132,3 +132,13 @@ def test_local_and_shared_findings_have_distinct_scopes(tmp_path, monkeypatch):
     Path("ARCHITECTURE.md").write_text("{{missing}}")
     shared = quality(tmp_path, MAP)
     assert all(row["new"] == 1 for row in shared["by_component"].values())
+
+
+@pytest.mark.parametrize("metadata", [
+    "Revision 1 · Owner Wrong team · Synthetic demonstration only",
+    "Revision 1 · ID other · Owner Fulfilment team",
+    "Revision 1 · Owner Wrong team",
+])
+def test_conflicts_in_reordered_contract_metadata(legacy, metadata):
+    Path("docs/shipping.md").write_text("# Shipping\n\n" + metadata)
+    assert [f["id"] for f in review()["failures"]] == ["CONFLICT"]

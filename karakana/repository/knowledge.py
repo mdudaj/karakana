@@ -66,7 +66,7 @@ def knowledge(policy, report):
             report("DRAFT", name, "Empty or unfinished record.", "Complete the draft fields and cite the evidence.")
         if name in components:
             for line in text.splitlines():
-                if " · " not in line or not line.startswith(("ID ", "Owner ")):
+                if " · " not in line:
                     continue
                 for field in line.split(" · "):
                     key, _, value = field.partition(" ")
