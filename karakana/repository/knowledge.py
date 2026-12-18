@@ -38,11 +38,11 @@ def knowledge(policy, report):
     components = {}
     for component in policy.components.values():
         name = component["record"]
-        if name in components:
-            report("CONFLICT", name, "Multiple components claim one contract.", "Give each component its own record.")
+        if name in records:
+            report("CONFLICT", name, "Contract indexed twice.", "Index the contract only through its component.")
         components[name] = component
         records.add(name)
-    for path in inventory(root / directory, ".md"):
+    for path in inventory(root / directory, ".md", ignore_case=True):
         name = directory + "/" + path
         if name not in records:
             records.add(name)

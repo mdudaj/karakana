@@ -383,7 +383,7 @@ Purpose: Generate GitHub artifacts and explicit writes.
 
 Common commands:
 ```bash
-karakana github issue-draft
+karakana github issue-triage --help
 ```
 
 Safe default behavior: Dry-run/artifact generation by default.
@@ -419,7 +419,7 @@ Purpose: Generate reviewable improvement proposals.
 
 Common commands:
 ```bash
-karakana improve from-trace <run-id>
+karakana improve propose --help
 ```
 
 Safe default behavior: Proposal only by default.

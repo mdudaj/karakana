@@ -75,3 +75,20 @@ def test_registered_surface_independent_of_descriptions(tmp_path, monkeypatch):
     monkeypatch.setattr(reference, "COMMAND_GROUPS", {k: v for k, v in reference.COMMAND_GROUPS.items() if k != "harness"})
     copy.write_text(reference.render_command_reference())
     assert "harness" in next(reference.reference_errors(copy))
+
+
+def test_uppercase_markdown_and_duplicate_contract(project):
+    Path("docs/A.MD").write_text("[absent](bad.md)")
+    mapping = json.loads(Path("repository.json").read_text())
+    mapping["records"].append("docs/shipping.md")
+    Path("repository.json").write_text(json.dumps(mapping))
+    assert findings(project) == {"INDEX", "LINK", "CONFLICT"}
+
+
+def test_removed_subcommand_in_generated_examples(tmp_path, monkeypatch):
+    definition = list(reference.COMMAND_GROUPS["github"])
+    definition[1] = "karakana github issue-draft"
+    monkeypatch.setitem(reference.COMMAND_GROUPS, "github", tuple(definition))
+    copy = tmp_path / "reference.md"
+    copy.write_text(reference.render_command_reference())
+    assert "Unknown command" in next(reference.reference_errors(copy))
