@@ -77,8 +77,9 @@ def test_registered_surface_independent_of_descriptions(tmp_path, monkeypatch):
     assert "harness" in next(reference.reference_errors(copy))
 
 
-def test_uppercase_markdown_and_duplicate_contract(project):
-    Path("docs/A.MD").write_text("[absent](bad.md)")
+@pytest.mark.parametrize("extension", [".MD", ".markdown"])
+def test_uppercase_markdown_and_duplicate_contract(project, extension):
+    Path("docs/A" + extension).write_text("[absent](bad.md)")
     mapping = json.loads(Path("repository.json").read_text())
     mapping["records"].append("docs/shipping.md")
     Path("repository.json").write_text(json.dumps(mapping))
@@ -92,3 +93,10 @@ def test_removed_subcommand_in_generated_examples(tmp_path, monkeypatch):
     copy = tmp_path / "reference.md"
     copy.write_text(reference.render_command_reference())
     assert "Unknown command" in next(reference.reference_errors(copy))
+
+
+def test_unavailable_optional_parser_holds(project, monkeypatch):
+    from karakana.content_profiles import reader
+    monkeypatch.setattr(reader, "version", lambda _: "unavailable")
+    failure, = audit(project, "repository.json")["failures"]
+    assert "content extra" in failure["reason"]

@@ -5,10 +5,12 @@ import posixpath
 import re
 from urllib.parse import unquote, urlsplit
 
-from markdown_it import MarkdownIt
+from ..content_profiles.reader import parser
 
 from .files import inventory, require
 from .policy import regular
+
+MARKDOWN = (".md", ".markdown")
 
 
 def headings(tokens):
@@ -42,17 +44,17 @@ def knowledge(policy, report):
             report("CONFLICT", name, "Contract indexed twice.", "Index the contract only through its component.")
         components[name] = component
         records.add(name)
-    for path in inventory(root / directory, ".md", ignore_case=True):
+    for path in inventory(root / directory, MARKDOWN, ignore_case=True):
         name = directory + "/" + path
         if name not in records:
             records.add(name)
             report("INDEX", name, "Unindexed Markdown.", "Register the document in records or its component.")
-    md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
+    md = parser()
 
     @lru_cache(maxsize=128)
     def parse(name):
         text = regular(root, name).read_text(encoding="utf-8")
-        return text, md.parse(text) if name.lower().endswith(".md") else []
+        return text, md.parse(text) if name.lower().endswith(MARKDOWN) else []
 
     for name in sorted(records):
         try:
@@ -80,7 +82,7 @@ def knowledge(policy, report):
                     path = unquote(url.path)
                     target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
                     regular(root, target)
-                    if url.fragment and target.lower().endswith(".md"):
+                    if url.fragment and target.lower().endswith(MARKDOWN):
                         require(unquote(url.fragment) in headings(parse(target)[1]), "Unknown heading")
                 except (ValueError, OSError, RuntimeError):
                     report("LINK", name, f"Broken local reference {dest}.",
