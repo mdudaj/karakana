@@ -46,6 +46,7 @@ Common commands:
 karakana harness explain
 karakana harness check --map repository.json
 karakana harness maintain
+karakana harness quality --map repository.json
 ```
 
 Safe default behavior: Map checks are static. Development checks run tests. Diagnosis creates local evidence.
@@ -725,6 +726,7 @@ karakana harness check
 karakana harness diagnose
 karakana harness explain
 karakana harness maintain
+karakana harness quality
 karakana harness trace
 karakana improve apply
 karakana improve latest

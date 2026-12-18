@@ -7,12 +7,14 @@ import subprocess
 
 import typer
 
+from ..repository.inspect_map import quality
 from .diagnostics.commands import diagnose, trace
 from .rules import select
 
 app = typer.Typer(help="Inspect engineering rules, check for drift and diagnose a roster upgrade.", no_args_is_help=True)
 app.command("diagnose")(diagnose)
 app.command("trace")(trace)
+app.command("quality")(quality)
 
 
 def _git(*args):

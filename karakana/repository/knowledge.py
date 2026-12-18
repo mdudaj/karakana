@@ -65,7 +65,7 @@ def knowledge(policy, report):
         if not text.strip() or re.search(r"\{\{[a-zA-Z0-9_]+\}\}", text):
             report("DRAFT", name, "Empty or unfinished record.", "Complete the draft fields and cite the evidence.")
         if name in components:
-            for key, value in re.findall(r"(?:^| · )(ID|Owner) ([^·\n]+)(?= · )", text, re.M):
+            for key, value in re.findall(r"(?:^| · )(ID|Owner) ([^·\n]+)(?= · |$)", text, re.M):
                 if value.strip() != components[name][key.lower()]:
                     report("CONFLICT", name, f"{key} disagrees with the component policy.",
                            "Reconcile the contract and policy with the component owner.")

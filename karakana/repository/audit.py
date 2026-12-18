@@ -1,6 +1,7 @@
 """Read-only project checks. Never import or run the inspected project."""
 
 import ast
+import hashlib
 from importlib.util import resolve_name
 from pathlib import Path
 import shlex
@@ -30,7 +31,8 @@ def boundaries(policy, report):
         path = policy.project["source_root"] + "/" + file
         package = module if Path(file).name == "__init__.py" else module.rpartition(".")[0]
         try:
-            tree = ast.parse((policy.root / path).read_bytes(), filename=path)
+            source = (policy.root / path).read_bytes()
+            tree = ast.parse(source, filename=path)
             edges = sorted(set(imports(tree, package, policy.modules)))
         except (ValueError, SyntaxError) as exc:
             report("SOURCE", path, str(exc), "Repair the Python module.", getattr(exc, "lineno", None))
@@ -52,10 +54,10 @@ def boundaries(policy, report):
                 report("EDGE", path, f"{c['id']}/{layer} cannot import {target} ({kind}).",
                        f"Move the dependency to a permitted layer or use a declared public entry. "
                        f"Allowed layers {c['allow'][layer]}. See {c['record']}.", line,
-                       component=c["id"], layer=layer, target=target)
+                       component=c["id"], layer=layer, target=target, source=hashlib.sha256(source).hexdigest())
 
 
-def audit(root, manifest, focus=None):
+def audit(root, manifest, focus=None, *, summarize=None):
     failures = []
     result = dict(scope="repository", failures=failures)
     rerun = "karakana harness check --map " + shlex.quote(manifest)
@@ -74,6 +76,8 @@ def audit(root, manifest, focus=None):
             from .knowledge import knowledge
             boundaries(policy, report)
             result["records"] = knowledge(policy, report)
+            if summarize:
+                summarize(policy, result, report)
     except (OSError, ValueError, RuntimeError, TypeError, OverflowError) as exc:
         report("MAP", manifest, str(exc), "Restore the referenced files and complete the version 1 map.")
     result["status"] = "failed" if failures else "passed"
