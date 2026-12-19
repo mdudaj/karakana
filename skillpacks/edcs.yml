@@ -1,0 +1,70 @@
+name: edcs
+description: Mtafiti electronic data capture service and its engineering workflow
+version: 0.1.0
+status: experimental
+project:
+  id: edcs
+  display_name: Mtafiti EDCS
+  memory: ubongo/projects/edcs
+  contract: KARAKANA.md
+skills:
+  required:
+    - delivery-artifact-gate
+    - karakana-handoff
+    - github-pr-review
+    - ci-failure-analysis
+    - engineering-requirements
+    - engineering-design-records
+    - engineering-delivery-planning
+  optional:
+    - django-debugging
+    - viewflow-framework
+    - viewflow-form-controls
+    - viewflow-material-ui
+    - ux-writing
+    - design-qa-playwright
+    - accessibility-wcag-audit
+protocols:
+  default: python-code-change
+  categories:
+    architecture: architecture-decision
+    assessment: assessment-review
+    frontend: ux-change
+    implementation: python-code-change
+    memory: memory-update
+    migration: data-migration
+    release: release-change
+    research: research-resolution
+    requirements: requirements-change
+    safety: safety-policy-change
+    skill: skill-update
+safety:
+  high_risk_paths:
+    - src/edcs/apps/**
+    - src/edcs/config/**
+    - compiler/**
+    - .github/workflows/**
+    - scripts/**
+  blocked_paths:
+    - .env
+    - .env.*
+    - secrets/**
+    - .runtime/**
+  requires_approval_for:
+    - authentication_change
+    - permission_change
+    - database_migration
+    - production_config_change
+    - deployment
+tests:
+  commands:
+    - ./scripts/check.sh
+    - ./scripts/check-harness.sh
+  recommended_before_commit:
+    - ./scripts/check.sh
+    - ./scripts/check-harness.sh
+conventions:
+  notes:
+    - Run these checks from the EDCS checkout. Resolve the current scope through AGENTS.md, KARAKANA.md, docs/STATUS.md and docs/design/README.md.
+    - Keep source bytes, clinical records, technical jobs and Viewflow task state distinct. Use synthetic fixtures only.
+    - Respect the current execution boundary for each approved slice. No live service, publication or deployment follows from a handoff.
