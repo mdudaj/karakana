@@ -13,9 +13,6 @@ skills:
     - karakana-handoff
     - github-pr-review
     - ci-failure-analysis
-    - engineering-requirements
-    - engineering-design-records
-    - engineering-delivery-planning
   optional:
     - django-debugging
     - viewflow-framework
@@ -54,13 +51,11 @@ safety:
     - authentication_change
     - permission_change
     - database_migration
+    - workflow_state_change
     - production_config_change
     - deployment
 tests:
   commands:
-    - ./scripts/check.sh
-    - ./scripts/check-harness.sh
-  recommended_before_commit:
     - ./scripts/check.sh
     - ./scripts/check-harness.sh
 conventions:
