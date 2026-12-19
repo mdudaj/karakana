@@ -147,6 +147,8 @@ def test_group_authority_and_individual_merge_gates_survive_handoff(details):
         "revoked authority",
         "For each PR, inspect the diff",
         "Delegate independent technical review to a separate reviewer agent while CI runs",
+        "supervise karakana github watch-ci in the background per run with the expected SHA, event and a fixed timeout",
+        "A passing run alone cannot authorize integration",
         "Preserve mandatory human review and branch rules",
         "Reuse a verdict only for unchanged inputs",
         "passing checks on the current candidate",

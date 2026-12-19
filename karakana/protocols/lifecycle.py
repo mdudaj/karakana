@@ -50,6 +50,10 @@ assessment and standalone implementation requests grant no GitHub authority
 by themselves. New scope, revoked authority or an unclear target holds the affected action.
 For each PR, inspect the diff, resolve blocking findings and satisfy required reviews.
 Delegate independent technical review to a separate reviewer agent while CI runs.
+For GitHub Actions, supervise karakana github watch-ci in the background per run
+with the expected SHA, event and a fixed timeout. Continue independent work.
+Report job changes and periodic progress. Escalate CI failures or timeouts only
+when intervention is needed. A passing run alone cannot authorize integration.
 Reuse a verdict only for unchanged inputs. Fix in-scope findings and repeat affected
 review. Escalate unresolved decisions, missing authority or exhausted reviewer
 availability. Preserve mandatory human review and branch rules.
