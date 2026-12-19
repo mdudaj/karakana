@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 
 from .files import identifier, inventory, local, relative, require
 
@@ -40,6 +41,20 @@ def strings(items):
 
 def dotted(name):
     return isinstance(name, str) and all(x.isidentifier() for x in name.split("."))
+
+
+def module_name(prefix, file):
+    parts = list(relative(file).with_suffix("").parts)
+    if parts[-1] == "__init__":
+        parts.pop()
+    names = (prefix.split(".") if prefix else []) + parts
+    # Django loads numbered migration modules by name. Inspect the source
+    # without importing it or relaxing the grammar for other packages.
+    numbered = (len(names) >= 2 and names[-2] == "migrations" and Path(file).name != "__init__.py"
+                and re.fullmatch(r"[0-9]+_[a-zA-Z0-9_]+", names[-1]))
+    identifiers = names[:-1] if numbered else names
+    require(names and all(x.isidentifier() for x in identifiers), f"Ambiguous module {file}")
+    return ".".join(names)
 
 
 def component(root, name):
@@ -98,12 +113,8 @@ def load(root, manifest):
         for file, layer in c["modules"].items():
             require(file.endswith(".py") and isinstance(layer, str) and layer in c["allow"] and file not in owned,
                     f"Check owner and layer of {file} in {name}")
-            parts = list(relative(file).with_suffix("").parts)
-            if parts[-1] == "__init__":
-                parts.pop()
-            module = ".".join(([prefix] if prefix else []) + parts)
-            require(all(x.isidentifier() for x in parts) and dotted(module) and module not in modules,
-                    f"Ambiguous module {file}")
+            module = module_name(prefix, file)
+            require(module not in modules, f"Ambiguous module {file}")
             owned[file] = (c, layer, module)
             modules[module] = file
     for key, c in components.items():

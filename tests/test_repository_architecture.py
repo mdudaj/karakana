@@ -107,3 +107,28 @@ def test_delivery_journal_cannot_import_the_cli(tmp_path):
         stream.write("\ndef attempt():\n    from .commands import app\n")
     failure = audit(tmp_path, "repository.json")["failures"][0]
     assert failure["id"] == "EDGE" and failure["target"] == "karakana.campaigns.delivery.commands"
+
+
+def test_numbered_migration_still_requires_ownership_and_respects_boundaries(parcel):
+    relative = "shipping/migrations/0001_initial.py"
+    migration = Path("src", relative)
+    migration.parent.mkdir()
+    migration.write_text("raise RuntimeError('never execute')\n")
+    assert command("check", code=1)["failures"][0]["id"] == "MAP"
+    policy = json.loads(Path("docs/component.json").read_text())
+    policy["modules"][relative] = "domain"
+    Path("docs/component.json").write_text(json.dumps(policy))
+    assert command("check")["modules"] == 6
+    assert command("explain", str(migration))["module"] == "shipping.migrations.0001_initial"
+    migration.write_text("from ..store import add_once")
+    assert command("check", code=1)["failures"][0]["target"] == "shipping.store"
+
+
+def test_migrations_package_as_source_root():
+    from karakana.repository.policy import module_name
+
+    assert module_name("product.migrations", "0002_index.py") == "product.migrations.0002_index"
+    for path in ("0001_bad.py", "migrations/01_.py", "migrations/01_a.b.py", "01_app/migrations/01_a.py",
+                 "migrations/01_name/__init__.py", "migrations/01_name/other.py"):
+        with pytest.raises(ValueError):
+            module_name("product", path)

@@ -97,3 +97,7 @@ karakana harness doctor --evidence evidence.json --json
 | Desk · `fe693ccca43bcb1962eaf39615fdd05355fa67f603c2cdb4b40f15d19ed5d51f` | Accept 2–6 ASCII digits, preserve leading zeros and remove the undeclared OS import. | 3 tests, 7 accepted, 12 denied without mutation and 7 retries with one effect. |
 
 Both reports reached `evidence-complete`. These exercises qualify two local Python layouts. The [regression suite](../../tests/test_repository_qualification.py) repeats fixture recovery and report invalidation checks. Real project selection, its verification adapter, production access and deployment remain outside this group.
+
+### Django adoption
+
+EDCS uses numbered Python migration files. The map accepts a filename such as `0001_initial.py` directly in a `migrations` package. Declare each file, its layer and permitted dependencies like any other source. Inspection parses the file without running migrations or accessing a database. Verify actual schema changes separately through the project's established process.
