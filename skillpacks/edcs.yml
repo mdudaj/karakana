@@ -14,6 +14,9 @@ skills:
     - github-pr-review
     - ci-failure-analysis
   optional:
+    - brainstorm-verbalized-sampling
+    - requirements-elicitation
+    - grill-with-docs
     - django-debugging
     - viewflow-framework
     - viewflow-form-controls
