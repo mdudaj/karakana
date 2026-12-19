@@ -49,20 +49,22 @@ def _observe(repo, run_id, sha, event, deadline):
     attempt = run["run_attempt"]
     if type(attempt) is not int or attempt < 1:
         raise InvalidEvidence
+    details = dict(workflow=run["name"], attempt=attempt, status=run["status"],
+                   conclusion=run["conclusion"], jobs=None)
+    # Job metadata can be unavailable even after a conclusive workflow failure.
+    if run["status"] == "completed" and run["conclusion"] != "success":
+        return "failed", details
     page = _read(f"{path}/jobs?filter=latest&per_page=100", deadline)
     rows = page["jobs"]
     if (not isinstance(rows, list) or len(rows) != page["total_count"] or len(rows) > 100
             or len({j["id"] for j in rows}) != len(rows)):
         raise InvalidEvidence
     jobs = [_job(row, run_id, sha, attempt) for row in rows]
-    details = dict(workflow=run["name"], attempt=attempt, status=run["status"],
-                   conclusion=run["conclusion"], jobs=jobs)
+    details["jobs"] = jobs
     if any(j["status"] == "completed" and j["conclusion"] in ("failure", "timed_out") for j in jobs):
         return "failed", details
     if run["status"] != "completed":
         return "waiting", details
-    if run["conclusion"] != "success":
-        return "failed", details
     if not jobs or any(j["status"] != "completed" or not j["conclusion"] for j in jobs):
         raise InvalidEvidence
     return ("passed" if all(j["conclusion"] == "success" for j in jobs) else "failed"), details
@@ -85,7 +87,9 @@ def _watch(repo, run_id, sha, event, interval, timeout, notify):
             return 1, target | dict(state="failed", action="Install GitHub CLI and check gh access.")
         except (InvalidEvidence, KeyError, TypeError, AttributeError):
             return 1, target | dict(state="failed", action="Check run identity, attempt and complete job list.")
-        except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+        except (OSError, subprocess.SubprocessError, ValueError, RecursionError) as error:
+            if isinstance(error, subprocess.CalledProcessError) and error.returncode == 4:
+                return 1, target | dict(state="failed", action="Check gh authentication before retrying.")
             state = "retrying"
             delay = min(120, delay * 2)
         now = time.monotonic()

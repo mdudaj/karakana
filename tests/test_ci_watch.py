@@ -76,6 +76,23 @@ def test_hold_missing_wrong_or_failed_evidence(monkeypatch, clock, run, jobs):
     assert clock.now == 0
 
 
+def test_known_failure_never_waits_for_job_details(monkeypatch, clock):
+    replies(monkeypatch, RUN | dict(conclusion="failure"))
+    code, result = watch._watch(*TARGET, 30, 2700, pytest.fail)
+    assert code == 1 and result["conclusion"] == "failure"
+    assert result["jobs"] is None and result["elapsed_s"] == 0
+
+
+def test_authentication_required_is_not_transient(monkeypatch, clock):
+    def unauthenticated(*args):
+        raise subprocess.CalledProcessError(4, "gh", stderr=b"secret")
+
+    monkeypatch.setattr(watch, "_read", unauthenticated)
+    code, result = watch._watch(*TARGET, 30, 2700, pytest.fail)
+    assert code == 1 and "authentication" in result["action"]
+    assert "secret" not in str(result) and clock.now == 0
+
+
 def test_retries_read_only_and_redacts_provider_errors(monkeypatch, clock):
     responses = iter([None, None, RUN, page(JOB)])
     paths = []
