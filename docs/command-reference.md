@@ -381,14 +381,15 @@ karakana model route --task-type planning
 
 ## github
 
-Purpose: Generate GitHub artifacts and explicit writes.
+Purpose: Watch CI, generate GitHub artifacts and make explicit writes.
 
 Common commands:
 ```bash
 karakana github issue-triage --help
+karakana github watch-ci --help
 ```
 
-Safe default behavior: Dry-run/artifact generation by default.
+Safe default behavior: watch-ci reads GitHub Actions through gh. Other commands generate artifacts by default.
 
 Write/execute flags: Explicit create/comment flags
 
@@ -717,6 +718,7 @@ karakana eval show
 karakana github ci-failure
 karakana github issue-triage
 karakana github pr-review
+karakana github watch-ci
 karakana handoff create
 karakana handoff doctor
 karakana handoff list

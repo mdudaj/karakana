@@ -127,6 +127,7 @@ from karakana.skillpacks.validator import SkillpackValidator
 from karakana.safety.github_writes import MAX_BODY_SIZE, failed_checks, validate_comment_write, validate_issue_create, validate_pr_create
 from karakana.tools.codex_executor import CodexExecutor
 from karakana.tools.github import GitHubPromptGenerator, load_github_event
+from karakana.tools.ci_watch import watch_ci
 from karakana.tools.github_api import GitHubApiClient
 from karakana.tools.local_capacity import (
     DEFAULT_MEMORY_MIB,
@@ -157,6 +158,7 @@ docs_app = typer.Typer(help="Generate and check Karakana documentation.")
 docs_app.add_typer(document_content_app, name="content")
 eval_app = typer.Typer(help="Run deterministic Karakana evaluations.")
 github_app = typer.Typer(help="Generate safe GitHub workflow artifacts.")
+github_app.command("watch-ci")(watch_ci)
 improve_app = typer.Typer(help="Generate self-improvement proposals from traces.")
 ingest_app = typer.Typer(help="Distill selected sources into reviewable candidates.")
 handoff_app = typer.Typer(help="Create and load project session handoffs.")
