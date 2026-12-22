@@ -6,6 +6,13 @@ The repository is `/home/jmduda/KodeX/ent-meal`.
 
 The platform replaces the TACATDP-specific Power Pages proof of concept as the long-term product direction. TACATDP remains the first reference configuration, but the platform must support multiple programmes, schemes, products, grants, guarantees, insurance-linked initiatives, ESG initiatives, and operational workstreams without hard-coding each one into software.
 
+## Working copies
+
+After every merge, follow the [worktree cleanup procedure](../../../docs/engineering-process.md#clean-up-after-every-merge).
+Use the primary checkout for delivery links once the merged files are verified
+there. Keep temporary worktrees out of the project directory's parent folder.
+Preserve the user's drafts and any unresolved work.
+
 ## Current operator checkpoint - 2 December 2026
 
 Use the [tracked Ubuntu continuation](https://github.com/mdudaj/ent-meal/blob/da07cd1403b9aedb2473f2cabbae4dc2856cead7/docs/deployment/ubuntu-continuation-2026-12-02.md)
