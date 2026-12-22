@@ -29,7 +29,8 @@ class HandoffStore:
             latest = self.list(project=handoff.project, skillpack=handoff.skillpack, limit=1)
             previous = latest[0] if latest else None
             if "outcome_groups" in handoff.continuation or (previous and "outcome_groups" in previous.continuation):
-                if handoff.previous_handoff_id != (previous.handoff_id if previous else None):
+                if (handoff.previous_handoff_id != (previous.handoff_id if previous else None)
+                        or (previous and handoff.updated_at <= previous.updated_at)):
                     raise ValueError("Tracked checkpoint moved. Reload and reconcile before saving.")
             return self._publish(handoff)
 

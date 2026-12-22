@@ -128,3 +128,40 @@ def test_parallel_writers_must_reconcile_before_saving(ledger, tmp_path):
     with pytest.raises(ValueError, match="Reload"):
         store.save(other)
     assert state(3)["groups"] == {"page-design": "pending", "second": "pending"}
+
+
+def test_binding_survives_redaction_without_changing_secret_rules(ledger, tmp_path):
+    key = "token-rotation"
+    ledger.issue([group() | {"id": key}])
+    invoke("refresh", "--outcome", key)
+    assert state(3)["groups"] == {key: "pending"}
+    ledger.complete("demo", key, artifact(tmp_path), reviewer="reviewer", reviewed=True)
+    assert state(0)["groups"] == {key: "verified"}
+
+
+@pytest.mark.parametrize("command", ["refresh", "create"])
+def test_omitting_authority_does_not_reset_fingerprint(ledger, tmp_path, command):
+    path = tmp_path / "backlog.md"
+    path.write_text("before")
+    invoke("refresh", "--outcome", "second", "--backlog-source", str(path))
+    ledger.complete("demo", "second", artifact(tmp_path), reviewer="reviewer", reviewed=True)
+    path.write_text("after")
+    assert state(2)["reason"] == "reconcile_backlog"
+    invoke(command, "--slice-complete", code=1)
+    invoke(command, "--delivery-state", "merged=complete")
+    assert state(2)["reason"] == "reconcile_backlog"
+    invoke("refresh", "--backlog-source", str(path), "--slice-complete")
+    assert state(0)["state"] == "complete"
+
+
+def test_out_of_order_timestamp_cannot_hide_new_binding(ledger, tmp_path):
+    from karakana.handoffs.builder import create_handoff
+    from karakana.handoffs.store import HandoffStore
+    store = HandoffStore(tmp_path)
+    invoke("refresh", "--outcome", "second")
+    later = create_handoff(tmp_path, "demo", outcomes=["page-design"])
+    later.updated_at = "2020-01-01T00:00:00+00:00"
+    with pytest.raises(ValueError, match="Reload"):
+        store.save(later)
+    invoke("refresh", "--outcome", "page-design")
+    assert state(3)["groups"] == {"page-design": "pending", "second": "pending"}

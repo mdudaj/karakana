@@ -9,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import time
 
-from karakana.handoffs.quick_reference import quick_reference_warnings
+from karakana.handoffs.quick_reference import quick_reference_data, quick_reference_warnings
 
 
 def _identity(group):
@@ -41,9 +41,18 @@ def decide(root: Path, handoff, requested=()):
     """Re-read assignments, attention and evidence. Only the ledger can close a group."""
     if not handoff:
         return {"state": "untracked"}
-    existing = handoff.continuation.get("outcome_groups", {})
-    if "outcome_groups" in handoff.continuation and (not isinstance(existing, dict) or not existing):
-        return {"state": "hold", "reason": "invalid_binding"}
+    existing = {}
+    if "outcome_groups" in handoff.continuation:
+        bindings = handoff.continuation["outcome_groups"]
+        # Keep group IDs as values. Dynamic keys can trigger secret redaction.
+        if isinstance(bindings, list):
+            for row in bindings:
+                if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                        or not row["id"] or row["id"] in existing or not isinstance(row.get("pin"), str)):
+                    return {"state": "hold", "reason": "invalid_binding"}
+                existing[row["id"]] = row["pin"]
+        if not existing:
+            return {"state": "hold", "reason": "invalid_binding"}
     if not existing and not requested:
         return {"state": "untracked"}
     from karakana.campaigns.completions import WorkGroupStore
@@ -62,7 +71,9 @@ def decide(root: Path, handoff, requested=()):
                 if key not in existing:
                     existing[key] = _identity(groups[key])
                     states[key] = _state(store, groups[key], existing[key])
-            handoff.continuation["outcome_groups"] = existing
+            handoff.continuation["outcome_groups"] = [
+                {"id": key, "pin": value} for key, value in existing.items()
+            ]
     except (AttributeError, KeyError, TypeError, ValueError, OSError, sqlite3.Error) as exc:
         if requested:
             raise ValueError("Check the project, issued groups and private review ledger.") from exc
@@ -80,7 +91,14 @@ def decide(root: Path, handoff, requested=()):
 
 def bind(root, handoff, previous, requested, slice_complete):
     if previous and "outcome_groups" in previous.continuation:
-        handoff.continuation["outcome_groups"] = dict(previous.continuation["outcome_groups"])
+        handoff.continuation["outcome_groups"] = previous.continuation["outcome_groups"]
+        # Omitting a previously pinned source cannot clear a freshness hold.
+        prior = quick_reference_data(previous).get("backlog", {})
+        current = quick_reference_data(handoff).get("backlog", {})
+        if prior.get("source") and not current.get("source"):
+            handoff.continuation.setdefault("quick_reference", {})["backlog"] = prior
+            if prior["source"] not in handoff.reference_artifacts:
+                handoff.reference_artifacts.append(prior["source"])
     result = decide(root, handoff, requested)
     if result["state"] == "untracked":
         return
