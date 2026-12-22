@@ -46,6 +46,28 @@ group may span repositories only where the authorization covers each one.
    for each item. A group receipt or protocol check cannot replace these checks.
    Keep deployment, live data changes and unrelated work outside merge approval.
 
+### Clean up after every merge
+
+The delivery agent owns cleanup after verifying each merge. Keep temporary
+worktrees in the harness workspace, outside the top level of the user's project
+directory. Retain a worktree only as long as another task or check needs it.
+
+1. Confirm the merged revision on the intended remote branch. For a squash
+   merge, match the reviewed PR head to the worktree commit and verify the
+   merge result. An ancestry check alone can miss a squashed change.
+2. Fast-forward the primary checkout when it is clean, on the intended target
+   and has no divergent commits. Verify the delivered paths there. Preserve
+   local work and the user's current branch otherwise. Report the reason and
+   give a stable link to the merged files. Never silently stash or reset work.
+3. Inspect the task worktree for active users, locks, in-progress operations,
+   staged and unstaged edits, untracked files and ignored files. Preserve
+   unique work and evidence. Use Git's normal worktree removal only for an
+   idle, verified task checkout with no work to preserve. Do not force removal,
+   delete branches or clean unrelated worktrees.
+4. Check the worktree list again. Record what was removed or retained and why.
+   Point handoffs and user links to the primary checkout or a verified permanent
+   copy. Do not leave links that depend on a temporary checkout.
+
 ### Monitor GitHub Actions during delivery
 
 Use one supervised background command for each expected workflow run during
