@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import sqlite3
 from datetime import datetime, timezone
@@ -18,13 +19,30 @@ class HandoffStore:
         self.repo_root = repo_root
 
     def save(self, handoff: HandoffArtifact) -> tuple[Path, Path]:
+        # Two workers may construct a checkpoint from the same parent.
+        # Check the parent again under the writer lock before publishing.
+        import fcntl
+
+        self.root.mkdir(parents=True, exist_ok=True)
+        with (self.root / ".write-lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            latest = self.list(project=handoff.project, skillpack=handoff.skillpack, limit=1)
+            previous = latest[0] if latest else None
+            if "outcome_groups" in handoff.continuation or (previous and "outcome_groups" in previous.continuation):
+                if handoff.previous_handoff_id != (previous.handoff_id if previous else None):
+                    raise ValueError("Tracked checkpoint moved. Reload and reconcile before saving.")
+            return self._publish(handoff)
+
+    def _publish(self, handoff: HandoffArtifact) -> tuple[Path, Path]:
         self.include_current_notices(handoff)
         run_dir = self.run_dir(handoff.handoff_id, project=handoff.project)
         run_dir.mkdir(parents=True, exist_ok=False)
         json_path = run_dir / "handoff.json"
         markdown_path = run_dir / "handoff.md"
-        json_path.write_text(json.dumps(handoff.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
         markdown_path.write_text(render_handoff(handoff), encoding="utf-8")
+        pending = run_dir / "pending.json"
+        pending.write_text(json.dumps(handoff.to_dict(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(pending, json_path)
         return markdown_path, json_path
 
     def load(self, handoff_id: str) -> HandoffArtifact:

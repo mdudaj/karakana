@@ -723,6 +723,7 @@ karakana handoff create
 karakana handoff doctor
 karakana handoff list
 karakana handoff load
+karakana handoff outcome
 karakana handoff refresh
 karakana handoff show
 karakana harness check

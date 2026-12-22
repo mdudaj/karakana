@@ -94,6 +94,12 @@ current state, intended outcome, scope/authority and evidence. Follow
 `docs/task-briefs.md`; explicit unknowns and links supplement a self-contained
 opening. Structural context coverage is not readiness or approval.
 
+For approved multi-PR work, [bind the issued groups at a checkpoint](docs/engineering-process.md#continue-an-approved-outcome).
+Run `karakana handoff outcome --project PROJECT` before yielding. Exit 3 means
+continue authorized pending work now, including when another group is held.
+Exit 2 means inspect the hold or untracked scope. Require exit 0 for tracked
+completion. Protocol and handoff health alone cannot establish acceptance.
+
 ## Background Work
 
 Record where each step will run before dispatching background or mixed work.

@@ -61,6 +61,7 @@ from karakana.ingestion.sources import (
     load_trace_source,
 )
 from karakana.ingestion.store import IngestionStore, create_bundle
+from karakana.handoffs import outcome
 from karakana.handoffs.builder import create_handoff
 from karakana.handoffs.doctor import diagnose_handoff
 from karakana.handoffs.store import HandoffStore
@@ -775,7 +776,32 @@ def handoff_load(
         selected = _okf_handoff_concepts(repo_root, project, okf_tag or [], okf_depth, okf_limit)
         handoff.okf_concepts_loaded = [concept.concept_id for concept in selected]
     path = store.run_dir(handoff.handoff_id) / "handoff.md"
+    result = outcome.decide(repo_root, handoff)
+    if result["state"] != "untracked":
+        typer.echo(outcome.summary(result))
     typer.echo(render_session_start(handoff, str(path), details=details))
+
+
+@handoff_app.command("outcome")
+def handoff_outcome(
+    project: str = typer.Option(..., help="Project identity."),
+    skillpack: str | None = typer.Option(None, help="Skillpack, defaults to the project."),
+    hook: bool = typer.Option(False, help="Consume one Codex event on stdin."),
+) -> None:
+    """Recheck tracked work. Exit 0 complete, 3 continue, 2 held or untracked."""
+    root = Path.cwd()
+    handoff = HandoffStore(root).latest(project, skillpack or project)
+    if hook:
+        try:
+            event = json.load(sys.stdin)
+            result = outcome.hook(root, handoff, event) if isinstance(event, dict) else {}
+        except (OSError, ValueError, RecursionError):
+            result = {}
+        typer.echo(json.dumps(result))
+        return
+    result = outcome.decide(root, handoff)
+    typer.echo(json.dumps(result))
+    raise typer.Exit({"complete": 0, "continue": 3}.get(result["state"], 2))
 
 
 @handoff_app.command("refresh")
@@ -794,6 +820,7 @@ def handoff_refresh(
     backlog_item: list[str] | None = typer.Option(None, "--backlog-item", help="ID|STATE|SUMMARY; done, in_progress, next, queued, blocked, deferred, conditional. Repeatable."),
     reuse_stage: list[str] | None = typer.Option(None, "--reuse-stage", help="Reviewed evidence STAGE=PATH (research, architect, plan); repeatable."),
     reuse_reviewed: bool = typer.Option(False, "--reuse-reviewed", help="Attest evidence is current, applicable and appropriately approved."),
+    outcomes: list[str] | None = typer.Option(None, "--outcome", help="Track an issued work group across checkpoints. Repeatable."),
     slice_complete: bool = typer.Option(False, "--slice-complete", help="Recommend a fresh conversation at this completed boundary."),
     failed_attempts: int = typer.Option(0, "--failed-attempts", min=0, help="Unsuccessful diagnostic attempts on the same issue."),
     okf_concept: list[str] | None = typer.Option(None, "--okf-concept", help="OKF concept ID loaded for this handoff."),
@@ -829,6 +856,7 @@ def handoff_refresh(
             next_task_brief=next_task_brief,
             backlog_position=backlog_position, delivery_states=delivery_state,
             backlog_source=backlog_source, backlog_items=backlog_item,
+            outcomes=outcomes,
             slice_complete=slice_complete, failed_attempts=failed_attempts,
             recover_artifacts=recover_artifacts,
         )
@@ -846,6 +874,10 @@ def handoff_refresh(
             raise
         typer.echo(str(exc))
         raise typer.Exit(code=1) from exc
+    if "outcome" in handoff.continuation:
+        typer.echo(outcome.summary(handoff.continuation["outcome"]))
+        if outcomes and (protocol_result is None or protocol_result.ok):
+            outcome.arm(repo_root, handoff)
     typer.echo(f"Handoff refreshed: {handoff.handoff_id}")
     typer.echo(f"Previous handoff: {handoff.previous_handoff_id or 'None'}")
     typer.echo(f"Handoff written to: {markdown_path}")
