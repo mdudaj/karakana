@@ -8,6 +8,8 @@ from enum import Enum
 
 import typer
 
+from karakana.tools import foundation_reuse
+
 
 class Trigger(str, Enum):
     pull_request = "pull_request"
@@ -27,7 +29,7 @@ def _read(path, deadline):
         stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=min(15, remaining),
     )
     data = json.loads(result.stdout)
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) and not (path.endswith('/pulls?per_page=2') and isinstance(data, list)):
         raise InvalidEvidence
     return data
 
@@ -67,7 +69,13 @@ def _observe(repo, run_id, sha, event, deadline):
         return "waiting", details
     if not jobs or any(j["status"] != "completed" or not j["conclusion"] for j in jobs):
         raise InvalidEvidence
-    return ("passed" if all(j["conclusion"] == "success" for j in jobs) else "failed"), details
+    if all(j["conclusion"] == "success" for j in jobs):
+        return "passed", details
+    if any(j["conclusion"] == "skipped" for j in jobs):
+        reuse = foundation_reuse.verify(run, rows, lambda suffix: _read(f"repos/{repo}/{suffix}", deadline))
+        if reuse:
+            return "passed", details | {"reuse": reuse}
+    return "failed", details
 
 
 def _watch(repo, run_id, sha, event, interval, timeout, notify):

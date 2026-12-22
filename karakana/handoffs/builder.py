@@ -8,6 +8,7 @@ from pathlib import Path
 
 from karakana.dogfood.summary import DogfoodStore
 from karakana.handoffs.redaction import redact_handoff_text
+from karakana.handoffs.outcome import bind
 from karakana.handoffs.continuation import build_continuation
 from karakana.handoffs.schemas import HandoffArtifact
 from karakana.handoffs.store import HandoffStore, generate_handoff_id
@@ -58,6 +59,7 @@ def create_handoff(
     delivery_states: list[str] | None = None,
     backlog_source: str | None = None,
     backlog_items: list[str] | None = None,
+    outcomes: list[str] | None = None,
 ) -> HandoffArtifact:
     skillpack_name = skillpack or project
     loaded_skillpack = SkillpackLoader(repo_root).load(skillpack_name)
@@ -140,6 +142,7 @@ def create_handoff(
         continuation=continuation,
     )
 
+    bind(repo_root, handoff, previous, outcomes, slice_complete)
     store.include_current_notices(handoff, project_history.completion_notices if project_history else ())
     return handoff
 

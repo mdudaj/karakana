@@ -139,3 +139,85 @@ def test_invalid_target_never_contacts_github(monkeypatch, index, value):
     args = ARGS.copy()
     args[index] = value
     assert CliRunner().invoke(app, args).exit_code == 2
+
+
+def foundation():
+    from karakana.tools import foundation_reuse as policy
+    repo = dict(full_name=policy.REPO)
+    head, tree = "b"*40, "c"*40
+    push = RUN | dict(repository=repo, head_repository=repo, event="push", head_branch="main",
+                      path=policy.WORKFLOW, workflow_id=42, name="Foundation", created_at="2026-12-22T08:15:37Z")
+    step = dict(name=policy.CHECK, status="completed", conclusion="success")
+    source = JOB | dict(name=policy.SOURCE, steps=[step])
+    skipped = JOB | dict(id=3, name=policy.SKIPPED, conclusion="skipped")
+    commit = dict(sha=SHA, tree=dict(sha=tree))
+    pr = dict(number=49, merged_at=push["created_at"], merge_commit_sha=SHA,
+              head=dict(sha=head, repo=repo), base=dict(ref="main", repo=repo))
+    run = push | dict(id=72, head_sha=head, head_branch="feature", event="pull_request",
+                      updated_at="2026-12-22T08:14:49Z")
+    original = JOB | dict(run_id=72, head_sha=head)
+    jobs = page(original | dict(name=policy.SOURCE), *[
+        original | dict(name=name, id=i, steps=[step | dict(name=f"Qualify 49 tree {tree}")])
+        for i, name in enumerate(sorted(policy.TARGETS), 3)
+    ])
+    return push, page(source, skipped), commit, [pr], dict(workflow_runs=[run]), jobs
+
+
+@pytest.mark.parametrize("mutation", [
+    "pass", "other_repo", "other_workflow", "branch", "source", "extra_skip", "wrong_skip",
+    "commit", "tree", "two_prs", "fork", "not_merged", "head", "newer_attempt", "workflow",
+    "duplicate", "missing", "partial", "stale", "failed", "wrong_pr", "failed_step",
+])
+def test_exact_foundation_reuse(monkeypatch, clock, mutation):
+    push, jobs, commit, prs, runs, page_data = data = foundation()
+    pr, run, original = prs[0], runs["workflow_runs"][0], page_data["jobs"]
+    if mutation == "other_repo":
+        push["repository"] = {"full_name": "other/repo"}
+    elif mutation == "other_workflow":
+        push["path"] = "other.yml"
+    elif mutation == "branch":
+        push["head_branch"] = "feature"
+    elif mutation == "source":
+        jobs["jobs"][0]["steps"][0]["conclusion"] = "skipped"
+    elif mutation == "extra_skip":
+        jobs["jobs"].append(jobs["jobs"][1] | dict(id=4))
+        jobs["total_count"] += 1
+    elif mutation == "wrong_skip":
+        jobs["jobs"][1]["name"] = "Unrelated job"
+    elif mutation == "commit":
+        commit["sha"] = "f"*40
+    elif mutation == "tree":
+        commit["tree"]["sha"] = "d"*40
+    elif mutation == "two_prs":
+        prs.append(pr)
+    elif mutation == "fork":
+        pr["head"]["repo"] = {"full_name": "fork/edcs"}
+    elif mutation == "not_merged":
+        pr["merged_at"] = None
+    elif mutation == "head":
+        run["head_sha"] = "e"*40
+    elif mutation == "newer_attempt":
+        run["updated_at"] = "2026-12-22T11:00:00Z"
+    elif mutation == "workflow":
+        run["workflow_id"] += 1
+    elif mutation == "duplicate":
+        original[2]["name"] = original[1]["name"]
+    elif mutation == "missing":
+        original.pop()
+    elif mutation == "partial":
+        page_data["total_count"] += 1
+    elif mutation == "stale":
+        original[2]["run_attempt"] += 1
+    elif mutation == "failed":
+        original[1]["conclusion"] = "failure"
+    elif mutation == "wrong_pr":
+        pr["number"] += 1
+    elif mutation == "failed_step":
+        original[2]["steps"][0]["conclusion"] = "failure"
+    replies(monkeypatch, *data)
+    code, report = watch._watch(push["repository"]["full_name"], 71, SHA, "push", 30, 120, pytest.fail)
+    if mutation == "pass":
+        assert code == 0 and report["reuse"]["run_id"] == 72
+        assert report["reuse"]["tree"] == "c"*40
+    else:
+        assert code == 1 and report["state"] == "failed" and "reuse" not in report
