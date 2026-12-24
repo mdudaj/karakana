@@ -644,6 +644,7 @@ karakana campaign notices
 karakana campaign pause
 karakana campaign plan
 karakana campaign preflight
+karakana campaign recovery
 karakana campaign resolve-attention
 karakana campaign resume
 karakana campaign simulate
