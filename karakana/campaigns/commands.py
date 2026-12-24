@@ -251,3 +251,21 @@ def _show(value: dict) -> None:
 def _fail(error: Exception) -> None:
     typer.echo(str(error), err=True)
     raise typer.Exit(1)
+
+
+@app.command("recovery")
+def recovery(snapshot: Path) -> None:
+    """Evaluate development recovery controls without executing a service operation."""
+    from karakana.safety.recovery import recovery_decision
+
+    try:
+        with snapshot.open("rb") as stream:
+            raw = stream.read(8193)
+        if len(raw) > 8192:
+            raise ValueError("Recovery snapshot too large.")
+        result = recovery_decision(json.loads(raw.decode("utf-8"), object_pairs_hook=_object))
+    except (ValueError, OSError, RecursionError):
+        _fail(ValueError("Expected a valid recovery snapshot. See docs/safety.md."))
+    _show(result)
+    if result["state"] != "continue":
+        raise typer.Exit(2)
